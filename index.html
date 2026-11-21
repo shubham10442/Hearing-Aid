@@ -1,0 +1,469 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#080A0C" />
+    <title>PrismCaption — Live Caption Smart Glasses Companion</title>
+    <meta
+      name="description"
+      content="Ultra-low-latency live-caption companion web app for DIY ESP32 SSD1306 OLED smart glasses designed for Deaf and Hard-of-Hearing users."
+    />
+    <meta property="og:title" content="PrismCaption — Live Caption Smart Glasses Companion" />
+    <meta
+      property="og:description"
+      content="Real-time Speech-to-Text and throttled Web Bluetooth (BLE) streaming for ESP32 128x64 OLED smart glasses."
+    />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header class="topbar" role="banner">
+      <div class="topbar-inner">
+        <a href="#hud-section" class="brand-wordmark">PrismCaption</a>
+
+        <nav class="topbar-nav" aria-label="Primary sections">
+          <a href="#hud-section" class="nav-link">OLED HUD</a>
+          <a href="#controls-section" class="nav-link">Controls</a>
+          <a href="#transcript-section" class="nav-link">Transcript</a>
+          <a href="#settings-section" class="nav-link">BLE Config</a>
+        </nav>
+
+        <div class="topbar-action">
+          <button
+            type="button"
+            id="header-ble-btn"
+            class="btn btn-topbar"
+            aria-label="Connect smart glasses over Bluetooth"
+          >
+            Connect Glasses
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="app-shell">
+      <!-- Graceful browser capability / HTTPS warning banner -->
+      <section
+        id="compat-banner"
+        class="alert-banner"
+        role="status"
+        aria-live="polite"
+        hidden
+      >
+        <div class="alert-banner-body">
+          <strong id="compat-title" class="alert-title">Browser notice</strong>
+          <p id="compat-message" class="alert-text"></p>
+        </div>
+        <button
+          type="button"
+          id="compat-dismiss-btn"
+          class="btn-text-subtle"
+          aria-label="Dismiss browser compatibility notice"
+        >
+          Dismiss
+        </button>
+      </section>
+
+      <!-- Runtime error / toast alert strip -->
+      <div
+        id="runtime-notice"
+        class="runtime-notice"
+        role="alert"
+        aria-live="assertive"
+        hidden
+      >
+        <span id="runtime-notice-text"></span>
+        <button
+          type="button"
+          id="runtime-notice-close"
+          class="btn-text-subtle"
+          aria-label="Dismiss notification"
+        >
+          Close
+        </button>
+      </div>
+
+      <!-- Live Telemetry Metrics Bar -->
+      <section class="metrics-bar" aria-label="Live streaming metrics">
+        <div class="metric-cell">
+          <span class="metric-label">Link Status</span>
+          <span class="metric-value-row">
+            <span id="ble-status-dot" class="live-dot" data-state="simulator" aria-hidden="true"></span>
+            <span id="metric-ble-status" class="metric-value" data-testid="ble-status">Simulator Mode</span>
+          </span>
+        </div>
+
+        <div class="metric-cell">
+          <span class="metric-label">Packets Sent</span>
+          <span class="metric-value-row">
+            <span id="metric-packet-count" class="metric-value metric-mono" data-testid="packet-count">0</span>
+            <span class="metric-unit">frames</span>
+          </span>
+        </div>
+
+        <div class="metric-cell">
+          <span class="metric-label">Update Interval</span>
+          <span class="metric-value-row">
+            <span id="metric-latency" class="metric-value metric-mono" data-testid="update-interval">—</span>
+            <span class="metric-unit">ms</span>
+          </span>
+        </div>
+
+        <div class="metric-cell">
+          <span class="metric-label">Speech Engine</span>
+          <span class="metric-value-row">
+            <span id="metric-speech-status" class="metric-value" data-testid="speech-status">Idle</span>
+          </span>
+        </div>
+      </section>
+
+      <!-- Main Responsive Split Workspace -->
+      <div class="workspace-grid">
+        <!-- Left / Primary Column: OLED Simulator, Controls, Test Input, BLE Config -->
+        <div class="primary-column">
+          <!-- 128x64 SSD1306 OLED HUD Simulator -->
+          <section id="hud-section" class="panel hud-panel" aria-labelledby="hud-heading">
+            <div class="panel-header">
+              <div class="panel-heading-group">
+                <h1 id="hud-heading" class="panel-title">Live OLED HUD Simulator</h1>
+                <p class="panel-meta">
+                  <span>SSD1306 128×64</span>
+                  <span aria-hidden="true">·</span>
+                  <span>3 lines × 21 chars</span>
+                  <span aria-hidden="true">·</span>
+                  <span id="hud-optical-label">Direct view</span>
+                </p>
+              </div>
+
+              <div class="hud-toolbar">
+                <div class="segmented-control" role="group" aria-label="OLED phosphor color">
+                  <button
+                    type="button"
+                    id="tint-green-btn"
+                    class="segment-btn is-active"
+                    aria-pressed="true"
+                  >
+                    Green
+                  </button>
+                  <button
+                    type="button"
+                    id="tint-white-btn"
+                    class="segment-btn"
+                    aria-pressed="false"
+                  >
+                    White
+                  </button>
+                </div>
+
+                <label class="toggle-control" for="mirror-toggle">
+                  <input
+                    type="checkbox"
+                    id="mirror-toggle"
+                    class="toggle-input"
+                    aria-describedby="hud-optical-label"
+                  />
+                  <span class="toggle-track" aria-hidden="true">
+                    <span class="toggle-thumb"></span>
+                  </span>
+                  <span class="toggle-label">Mirror Text</span>
+                </label>
+              </div>
+            </div>
+
+            <!-- Hardware OLED Display Frame (Exact 2:1 Aspect Ratio) -->
+            <div class="oled-housing">
+              <div class="oled-bezel">
+                <div
+                  id="oled-screen"
+                  class="oled-screen"
+                  data-tint="green"
+                  data-mirrored="false"
+                  data-testid="oled-screen"
+                  aria-live="polite"
+                  aria-label="Simulated 128 by 64 OLED display output"
+                >
+                  <div class="oled-pixel-grid" aria-hidden="true"></div>
+                  <div id="oled-content" class="oled-content">
+                    <div id="oled-line-1" class="oled-line">PRISMCAPTION READY</div>
+                    <div id="oled-line-2" class="oled-line">TAP START TO LISTEN</div>
+                    <div id="oled-line-3" class="oled-line">OR SEND TEST MESSAGE</div>
+                  </div>
+                </div>
+              </div>
+              <div class="oled-hardware-caption">
+                <span id="oled-byte-count" class="metric-mono">60 B UTF-8</span>
+                <span aria-hidden="true">·</span>
+                <span id="oled-chunk-count" class="metric-mono">3 BLE chunks</span>
+                <span aria-hidden="true">·</span>
+                <span id="oled-delta-state">Ready</span>
+              </div>
+            </div>
+          </section>
+
+          <!-- Primary Controls Deck -->
+          <section id="controls-section" class="panel controls-panel" aria-labelledby="controls-heading">
+            <div class="panel-header compact-header">
+              <h2 id="controls-heading" class="section-heading">Caption Controls</h2>
+              <button
+                type="button"
+                id="demo-stream-btn"
+                class="btn-text-action"
+                aria-label="Run simulated live caption stream"
+              >
+                Simulate Speech
+              </button>
+            </div>
+
+            <!-- Large Thumb-Friendly Primary Action Buttons -->
+            <div class="primary-actions-grid">
+              <button
+                type="button"
+                id="listen-toggle-btn"
+                class="btn btn-primary-action"
+                data-listening="false"
+                aria-pressed="false"
+              >
+                <span class="btn-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
+                    <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+                    <line x1="12" x2="12" y1="19" y2="22" />
+                  </svg>
+                </span>
+                <span id="listen-btn-label">Start Listening</span>
+              </button>
+
+              <button
+                type="button"
+                id="ble-connect-btn"
+                class="btn btn-secondary-action"
+                data-connected="false"
+                aria-pressed="false"
+              >
+                <span class="btn-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="m7 7 10 10-5 5V2l5 5L7 17" />
+                  </svg>
+                </span>
+                <span id="ble-btn-label">Connect Glasses (BLE)</span>
+              </button>
+            </div>
+
+            <!-- Language Selector & Live Speech Readout -->
+            <div class="controls-subgrid">
+              <div class="field-group">
+                <label for="language-select" class="field-label">Speech Language</label>
+                <select id="language-select" class="field-select">
+                  <option value="en-IN" selected>English (India) — en-IN</option>
+                  <option value="hi-IN">Hindi (हिन्दी) — hi-IN</option>
+                  <option value="en-US">English (US) — en-US</option>
+                  <option value="ta-IN">Tamil (தமிழ்) — ta-IN</option>
+                  <option value="te-IN">Telugu (తెలుగు) — te-IN</option>
+                  <option value="bn-IN">Bengali (বাংলা) — bn-IN</option>
+                  <option value="mr-IN">Marathi (मराठी) — mr-IN</option>
+                </select>
+              </div>
+
+              <div class="live-interim-box" aria-live="polite">
+                <span class="field-label">Live Interim Feed</span>
+                <p id="live-interim-text" class="interim-readout" data-empty="true">
+                  Waiting for voice input or test message…
+                </p>
+              </div>
+            </div>
+
+            <hr class="divider" />
+
+            <!-- Manual Test Message Sender -->
+            <form id="test-message-form" class="test-form" novalidate>
+              <label for="test-message-input" class="field-label">
+                Custom Test Message (Manual BLE &amp; HUD Test)
+              </label>
+              <div class="test-form-row">
+                <input
+                  type="text"
+                  id="test-message-input"
+                  class="field-input"
+                  placeholder="Type a caption to send directly to glasses…"
+                  autocomplete="off"
+                  maxlength="280"
+                />
+                <button type="submit" id="send-test-btn" class="btn btn-accent-subtle">
+                  Send to Glasses
+                </button>
+              </div>
+              <p id="test-message-error" class="field-error" role="alert" hidden></p>
+            </form>
+          </section>
+
+          <!-- Collapsible BLE & Hardware Settings Panel -->
+          <section id="settings-section" class="panel settings-panel" aria-labelledby="settings-heading">
+            <button
+              type="button"
+              id="settings-toggle-btn"
+              class="accordion-trigger"
+              aria-expanded="false"
+              aria-controls="settings-body"
+            >
+              <span class="accordion-title-group">
+                <span id="settings-heading" class="section-heading">BLE &amp; Hardware Settings</span>
+                <span class="accordion-summary">Nordic UART Service (NUS) · 70 ms throttle · 20 B chunks</span>
+              </span>
+              <span class="accordion-chevron" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
+              </span>
+            </button>
+
+            <div id="settings-body" class="accordion-body" hidden>
+              <form id="ble-settings-form" class="settings-form" novalidate>
+                <div class="field-group">
+                  <label for="service-uuid-input" class="field-label">BLE Service UUID (NUS Default)</label>
+                  <input
+                    type="text"
+                    id="service-uuid-input"
+                    class="field-input field-mono"
+                    value="6e400001-b5a3-f393-e0a9-e50e24dcca9e"
+                    spellcheck="false"
+                    autocomplete="off"
+                  />
+                </div>
+
+                <div class="field-group">
+                  <label for="tx-uuid-input" class="field-label">TX Write Characteristic UUID</label>
+                  <input
+                    type="text"
+                    id="tx-uuid-input"
+                    class="field-input field-mono"
+                    value="6e400002-b5a3-f393-e0a9-e50e24dcca9e"
+                    spellcheck="false"
+                    autocomplete="off"
+                  />
+                </div>
+
+                <div class="settings-two-col">
+                  <div class="field-group">
+                    <label for="throttle-ms-input" class="field-label">
+                      BLE Throttle Interval (<span id="throttle-ms-value" class="metric-mono">70</span> ms)
+                    </label>
+                    <input
+                      type="range"
+                      id="throttle-ms-input"
+                      class="field-range"
+                      min="40"
+                      max="200"
+                      step="10"
+                      value="70"
+                    />
+                  </div>
+
+                  <div class="field-group">
+                    <label for="chunk-size-input" class="field-label">BLE Packet Chunk Size</label>
+                    <select id="chunk-size-input" class="field-select field-mono">
+                      <option value="20" selected>20 bytes (BLE 4.2 Safe Default)</option>
+                      <option value="64">64 bytes (Negotiated MTU)</option>
+                      <option value="128">128 bytes (High-MTU ESP32)</option>
+                      <option value="180">180 bytes (BLE 5.0 Max)</option>
+                    </select>
+                  </div>
+                </div>
+
+                <p id="settings-feedback" class="field-feedback" role="status" aria-live="polite" hidden></p>
+
+                <div class="settings-actions">
+                  <button type="submit" id="save-settings-btn" class="btn btn-accent-subtle">
+                    Save Configuration
+                  </button>
+                  <button type="button" id="reset-settings-btn" class="btn btn-ghost">
+                    Reset Defaults
+                  </button>
+                </div>
+              </form>
+
+              <div class="protocol-note">
+                <h3 class="protocol-heading">ESP32 Packet Format</h3>
+                <p class="protocol-text">
+                  Frames are UTF-8 encoded, wrapped to at most 3 lines of 21 characters joined by
+                  <code>\n</code> (<code>0x0A</code>), and terminated with carriage return
+                  <code>\r</code> (<code>0x0D</code>). Chunks are transmitted via
+                  <code>writeValueWithoutResponse()</code>. On the ESP32, append incoming BLE bytes
+                  until <code>0x0D</code>, split on <code>0x0A</code>, clear the SSD1306 buffer, and
+                  render lines 1–3.
+                </p>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <!-- Right / Secondary Column: Classroom Transcript History -->
+        <aside id="transcript-section" class="panel transcript-panel" aria-labelledby="transcript-heading">
+          <div class="panel-header transcript-header">
+            <div class="panel-heading-group">
+              <h2 id="transcript-heading" class="section-heading">Transcript History</h2>
+              <p class="panel-meta">
+                <span id="transcript-count" class="metric-mono">0 entries</span>
+                <span aria-hidden="true">·</span>
+                <span id="transcript-word-count" class="metric-mono">0 words</span>
+              </p>
+            </div>
+
+            <div class="transcript-actions" role="group" aria-label="Transcript actions">
+              <button
+                type="button"
+                id="copy-transcript-btn"
+                class="btn btn-compact"
+                disabled
+              >
+                Copy
+              </button>
+              <button
+                type="button"
+                id="download-transcript-btn"
+                class="btn btn-compact"
+                disabled
+              >
+                Download .txt
+              </button>
+              <button
+                type="button"
+                id="clear-transcript-btn"
+                class="btn btn-compact btn-compact-danger"
+                disabled
+              >
+                Clear
+              </button>
+            </div>
+          </div>
+
+          <div
+            id="transcript-list"
+            class="transcript-list"
+            role="log"
+            aria-live="polite"
+            aria-relevant="additions"
+            data-testid="transcript-list"
+          >
+            <div id="transcript-empty" class="transcript-empty">
+              <p class="empty-title">No finalized captions yet</p>
+              <p class="empty-subtitle">
+                Tap Start Listening to transcribe speech continuously, or use Send to Glasses to log
+                a test message here.
+              </p>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </main>
+
+    <script type="module" src="./script.js"></script>
+  </body>
+</html>

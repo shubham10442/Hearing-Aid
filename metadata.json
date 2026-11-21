@@ -1,0 +1,6 @@
+{
+  "name": "PrismCaption",
+  "description": "Ultra-low-latency live-caption companion web app for DIY ESP32 SSD1306 OLED smart glasses designed for Deaf and Hard-of-Hearing users.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
