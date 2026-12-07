@@ -1,5 +1,5 @@
 /* ==========================================================================
-   PrismCaption — Pure CSS3 Mobile-First High-Contrast OLED Dark Interface
+   EchoSight HUD — Pure CSS3 Mobile-First High-Contrast OLED Dark Interface
    ========================================================================== */
 
 :root {
@@ -173,7 +173,7 @@ body {
 .app-shell {
   max-width: 1200px;
   margin: 0 auto;
-  padding: 16px 16px 40px;
+  padding: 16px 16px 32px;
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -232,6 +232,11 @@ body {
   color: var(--accent-emerald-bright);
 }
 
+.runtime-notice[data-tone='warning'] {
+  border-color: rgba(245, 158, 11, 0.45);
+  color: #fde68a;
+}
+
 /* ==========================================================================
    Live Metrics Bar (Clean Unboxed Hairline Strip, Tabular Numerals)
    ========================================================================== */
@@ -270,12 +275,12 @@ body {
 .metric-value-row {
   display: inline-flex;
   align-items: baseline;
-  gap: 7px;
+  gap: 6px;
   min-width: 0;
 }
 
 .metric-value {
-  font-size: 0.95rem;
+  font-size: 0.9375rem;
   font-weight: 600;
   color: var(--text-primary);
   white-space: nowrap;
@@ -288,7 +293,8 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-.metric-unit {
+.metric-unit,
+.metric-sep {
   font-family: var(--font-mono);
   font-size: 0.75rem;
   color: var(--text-muted);
@@ -303,11 +309,13 @@ body {
   background-color: var(--text-muted);
 }
 
-.live-dot[data-state='connected'] {
+.live-dot[data-state='connected'],
+.live-dot[data-state='on'] {
   background-color: var(--accent-emerald-bright);
 }
 
-.live-dot[data-state='connecting'] {
+.live-dot[data-state='connecting'],
+.live-dot[data-state='off'] {
   background-color: var(--accent-amber);
 }
 
@@ -393,7 +401,7 @@ body {
 }
 
 /* ==========================================================================
-   128x64 SSD1306 OLED HUD Simulator
+   128x64 SSD1306 EchoSight HUD Simulator
    ========================================================================== */
 
 .hud-toolbar {
@@ -445,6 +453,10 @@ body {
   user-select: none;
 }
 
+.compact-toggle {
+  min-height: 44px;
+}
+
 .toggle-input {
   position: absolute;
   opacity: 0;
@@ -459,6 +471,7 @@ body {
   background-color: var(--bg-input);
   border: 1px solid var(--border-strong);
   border-radius: 999px;
+  flex-shrink: 0;
   transition: background-color 160ms var(--ease-settle), border-color 160ms var(--ease-settle);
 }
 
@@ -498,7 +511,7 @@ body {
 .oled-housing {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
 }
 
 .oled-bezel {
@@ -551,7 +564,7 @@ body {
   letter-spacing: 0.03em;
   color: var(--oled-green);
   text-shadow: 0 0 10px var(--oled-green-glow);
-  transition: transform 180ms var(--ease-settle), color 160ms var(--ease-settle);
+  transition: transform 180ms var(--ease-settle), color 160ms var(--ease-settle), opacity 160ms var(--ease-settle);
 }
 
 .oled-screen[data-tint='white'] .oled-content {
@@ -563,12 +576,51 @@ body {
   transform: scaleX(-1);
 }
 
+.oled-screen[data-hud-on='false'] .oled-content {
+  opacity: 0.08;
+}
+
 .oled-line {
-  min-height: 1.25em;
+  min-height: 1.24em;
   white-space: pre;
   overflow: hidden;
   text-overflow: clip;
   text-align: left;
+}
+
+.oled-standby-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  background-color: rgba(2, 4, 3, 0.86);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 16px;
+  text-align: center;
+}
+
+.oled-standby-title {
+  font-family: var(--font-mono);
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--accent-amber);
+  letter-spacing: 0.04em;
+}
+
+.oled-standby-sub {
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+}
+
+.oled-footer-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
 }
 
 .oled-hardware-caption {
@@ -578,6 +630,13 @@ body {
   gap: 8px;
   font-size: 0.78rem;
   color: var(--text-muted);
+}
+
+.hud-power-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
 }
 
 /* ==========================================================================
@@ -747,13 +806,19 @@ body {
   border-color: var(--border-strong);
 }
 
+.btn-compact[data-hud-on='false'] {
+  background-color: var(--accent-amber-dim);
+  border-color: rgba(245, 158, 11, 0.42);
+  color: #fde68a;
+}
+
 .btn-compact-danger:hover:not(:disabled) {
   border-color: var(--accent-crimson-border);
   color: #fecaca;
 }
 
 /* ==========================================================================
-   Form Inputs, Language Selector, Live Interim Feed & Test Message
+   Form Inputs, Language Selector, Format Controls & Test Message
    ========================================================================== */
 
 .controls-subgrid {
@@ -762,10 +827,23 @@ body {
   gap: 14px;
 }
 
+.format-controls-grid {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border-subtle);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+
 .field-group {
   display: flex;
   flex-direction: column;
   gap: 6px;
+}
+
+.field-toggle-align {
+  justify-content: space-between;
 }
 
 .field-label {
@@ -981,13 +1059,52 @@ body {
   line-height: 1.55;
 }
 
-.protocol-text code {
+.protocol-text code,
+.spec-body code,
+.footer-code {
   font-family: var(--font-mono);
   font-size: 0.78rem;
   color: var(--accent-emerald-bright);
   background-color: var(--bg-input);
   padding: 1px 5px;
   border-radius: 4px;
+}
+
+/* ==========================================================================
+   Hardware, Optics & Power Reference Grid (Hairline Separated, Zero Nested Cards)
+   ========================================================================== */
+
+.spec-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+
+.spec-item {
+  padding-top: 14px;
+  border-top: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.spec-title {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.spec-body {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+  line-height: 1.55;
+}
+
+.spec-body strong {
+  color: var(--text-primary);
+  font-weight: 600;
 }
 
 /* ==========================================================================
@@ -1079,12 +1196,33 @@ body {
 }
 
 /* ==========================================================================
+   Quiet Footer
+   ========================================================================== */
+
+.app-footer {
+  border-top: 1px solid var(--border-subtle);
+  padding: 18px 16px 28px;
+}
+
+.app-footer-inner {
+  max-width: 1200px;
+  margin: 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+/* ==========================================================================
    Responsive Breakpoints (Tablet >= 640px, Desktop >= 960px)
    ========================================================================== */
 
 @media (min-width: 640px) {
   .app-shell {
-    padding: 20px 24px 48px;
+    padding: 20px 24px 36px;
     gap: 20px;
   }
 
@@ -1126,6 +1264,11 @@ body {
     align-items: end;
   }
 
+  .format-controls-grid {
+    grid-template-columns: minmax(150px, 0.9fr) minmax(170px, 1.15fr) minmax(160px, 0.95fr);
+    align-items: end;
+  }
+
   .test-form-row {
     flex-direction: row;
   }
@@ -1134,14 +1277,17 @@ body {
     flex: 1;
   }
 
-  .settings-two-col {
+  .settings-two-col,
+  .spec-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
 @media (min-width: 960px) {
-  .topbar-inner {
-    padding: 0 24px;
+  .topbar-inner,
+  .app-footer-inner {
+    padding-left: 24px;
+    padding-right: 24px;
   }
 
   .topbar-nav {

@@ -4,15 +4,15 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#080A0C" />
-    <title>PrismCaption — Live Caption Smart Glasses Companion</title>
+    <title>EchoSight — Live Caption Smart Glasses Companion</title>
     <meta
       name="description"
-      content="Ultra-low-latency live-caption companion web app for DIY ESP32 SSD1306 OLED smart glasses designed for Deaf and Hard-of-Hearing users."
+      content="Camera-free, ultra-low-latency live-caption companion web app for EchoSight HUD DIY ESP32 SSD1306 OLED smart glasses with Hinglish transliteration and hands-free IR toggle."
     />
-    <meta property="og:title" content="PrismCaption — Live Caption Smart Glasses Companion" />
+    <meta property="og:title" content="EchoSight — Live Caption Smart Glasses Companion" />
     <meta
       property="og:description"
-      content="Real-time Speech-to-Text and throttled Web Bluetooth (BLE) streaming for ESP32 128x64 OLED smart glasses."
+      content="Camera-free live captions, Devanagari-to-Hinglish transliteration, and Web Bluetooth streaming for EchoSight HUD smart glasses."
     />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
@@ -27,13 +27,13 @@
   <body>
     <header class="topbar" role="banner">
       <div class="topbar-inner">
-        <a href="#hud-section" class="brand-wordmark">PrismCaption</a>
+        <a href="#hud-section" class="brand-wordmark">EchoSight</a>
 
         <nav class="topbar-nav" aria-label="Primary sections">
-          <a href="#hud-section" class="nav-link">OLED HUD</a>
+          <a href="#hud-section" class="nav-link">EchoSight HUD</a>
           <a href="#controls-section" class="nav-link">Controls</a>
+          <a href="#hardware-section" class="nav-link">Hardware</a>
           <a href="#transcript-section" class="nav-link">Transcript</a>
-          <a href="#settings-section" class="nav-link">BLE Config</a>
         </nav>
 
         <div class="topbar-action">
@@ -41,9 +41,9 @@
             type="button"
             id="header-ble-btn"
             class="btn btn-topbar"
-            aria-label="Connect smart glasses over Bluetooth"
+            aria-label="Connect EchoSight HUD over Bluetooth"
           >
-            Connect Glasses
+            Connect HUD
           </button>
         </div>
       </div>
@@ -59,7 +59,7 @@
         hidden
       >
         <div class="alert-banner-body">
-          <strong id="compat-title" class="alert-title">Browser notice</strong>
+          <strong id="compat-title" class="alert-title">Simulator Mode Active</strong>
           <p id="compat-message" class="alert-text"></p>
         </div>
         <button
@@ -72,7 +72,7 @@
         </button>
       </section>
 
-      <!-- Runtime error / toast alert strip -->
+      <!-- Runtime error / status notice strip -->
       <div
         id="runtime-notice"
         class="runtime-notice"
@@ -94,10 +94,18 @@
       <!-- Live Telemetry Metrics Bar -->
       <section class="metrics-bar" aria-label="Live streaming metrics">
         <div class="metric-cell">
-          <span class="metric-label">Link Status</span>
+          <span class="metric-label">BLE Link</span>
           <span class="metric-value-row">
             <span id="ble-status-dot" class="live-dot" data-state="simulator" aria-hidden="true"></span>
             <span id="metric-ble-status" class="metric-value" data-testid="ble-status">Simulator Mode</span>
+          </span>
+        </div>
+
+        <div class="metric-cell">
+          <span class="metric-label">HUD Captions</span>
+          <span class="metric-value-row">
+            <span id="hud-state-dot" class="live-dot" data-state="on" aria-hidden="true"></span>
+            <span id="metric-hud-state" class="metric-value" data-testid="hud-state">ON · Ready</span>
           </span>
         </div>
 
@@ -106,12 +114,7 @@
           <span class="metric-value-row">
             <span id="metric-packet-count" class="metric-value metric-mono" data-testid="packet-count">0</span>
             <span class="metric-unit">frames</span>
-          </span>
-        </div>
-
-        <div class="metric-cell">
-          <span class="metric-label">Update Interval</span>
-          <span class="metric-value-row">
+            <span class="metric-sep" aria-hidden="true">·</span>
             <span id="metric-latency" class="metric-value metric-mono" data-testid="update-interval">—</span>
             <span class="metric-unit">ms</span>
           </span>
@@ -127,19 +130,21 @@
 
       <!-- Main Responsive Split Workspace -->
       <div class="workspace-grid">
-        <!-- Left / Primary Column: OLED Simulator, Controls, Test Input, BLE Config -->
+        <!-- Left / Primary Column: EchoSight HUD Simulator, Controls, BLE Config, Hardware -->
         <div class="primary-column">
-          <!-- 128x64 SSD1306 OLED HUD Simulator -->
+          <!-- 128x64 SSD1306 EchoSight HUD Simulator -->
           <section id="hud-section" class="panel hud-panel" aria-labelledby="hud-heading">
             <div class="panel-header">
               <div class="panel-heading-group">
-                <h1 id="hud-heading" class="panel-title">Live OLED HUD Simulator</h1>
+                <h1 id="hud-heading" class="panel-title">EchoSight HUD Simulator</h1>
                 <p class="panel-meta">
-                  <span>SSD1306 128×64</span>
+                  <span>Camera-Free</span>
                   <span aria-hidden="true">·</span>
-                  <span>3 lines × 21 chars</span>
+                  <span>SSD1306 128×64 (0x3C)</span>
                   <span aria-hidden="true">·</span>
-                  <span id="hud-optical-label">Direct view</span>
+                  <span id="hud-window-label" class="metric-mono">3 lines × 20 chars</span>
+                  <span aria-hidden="true">·</span>
+                  <span id="hud-optical-label">2-reflection temple-parallel</span>
                 </p>
               </div>
 
@@ -186,24 +191,54 @@
                   class="oled-screen"
                   data-tint="green"
                   data-mirrored="false"
+                  data-hud-on="true"
                   data-testid="oled-screen"
                   aria-live="polite"
-                  aria-label="Simulated 128 by 64 OLED display output"
+                  aria-label="Simulated 128 by 64 EchoSight HUD OLED display output"
                 >
                   <div class="oled-pixel-grid" aria-hidden="true"></div>
                   <div id="oled-content" class="oled-content">
-                    <div id="oled-line-1" class="oled-line">PRISMCAPTION READY</div>
-                    <div id="oled-line-2" class="oled-line">TAP START TO LISTEN</div>
-                    <div id="oled-line-3" class="oled-line">OR SEND TEST MESSAGE</div>
+                    <div id="oled-line-1" class="oled-line">ECHOSIGHT HUD READY</div>
+                    <div id="oled-line-2" class="oled-line">CAMERA-FREE CAPTIONS</div>
+                    <div id="oled-line-3" class="oled-line">TAP START TO LISTEN</div>
+                  </div>
+                  <div id="oled-standby-overlay" class="oled-standby-overlay" hidden>
+                    <span class="oled-standby-title">OLED OFF · CAPTIONS PAUSED</span>
+                    <span id="oled-standby-reason" class="oled-standby-sub">
+                      Wave 2–4 cm past IR sensor or tap Resume HUD
+                    </span>
                   </div>
                 </div>
               </div>
-              <div class="oled-hardware-caption">
-                <span id="oled-byte-count" class="metric-mono">60 B UTF-8</span>
-                <span aria-hidden="true">·</span>
-                <span id="oled-chunk-count" class="metric-mono">3 BLE chunks</span>
-                <span aria-hidden="true">·</span>
-                <span id="oled-delta-state">Ready</span>
+
+              <div class="oled-footer-row">
+                <div class="oled-hardware-caption">
+                  <span id="oled-byte-count" class="metric-mono">62 B ASCII</span>
+                  <span aria-hidden="true">·</span>
+                  <span id="oled-chunk-count" class="metric-mono">4 BLE chunks</span>
+                  <span aria-hidden="true">·</span>
+                  <span id="oled-delta-state">Ready</span>
+                </div>
+
+                <div class="hud-power-actions">
+                  <button
+                    type="button"
+                    id="ir-wave-btn"
+                    class="btn btn-compact"
+                    aria-label="Simulate LM393 IR proximity hand wave to toggle HUD on or off"
+                  >
+                    Simulate IR Wave
+                  </button>
+                  <button
+                    type="button"
+                    id="hud-power-btn"
+                    class="btn btn-compact"
+                    data-hud-on="true"
+                    aria-pressed="true"
+                  >
+                    Pause HUD
+                  </button>
+                </div>
               </div>
             </div>
           </section>
@@ -216,7 +251,7 @@
                 type="button"
                 id="demo-stream-btn"
                 class="btn-text-action"
-                aria-label="Run simulated live caption stream"
+                aria-label="Run simulated live Hinglish and English caption stream"
               >
                 Simulate Speech
               </button>
@@ -253,7 +288,7 @@
                     <path d="m7 7 10 10-5 5V2l5 5L7 17" />
                   </svg>
                 </span>
-                <span id="ble-btn-label">Connect Glasses (BLE)</span>
+                <span id="ble-btn-label">Connect EchoSight-HUD</span>
               </button>
             </div>
 
@@ -263,20 +298,64 @@
                 <label for="language-select" class="field-label">Speech Language</label>
                 <select id="language-select" class="field-select">
                   <option value="en-IN" selected>English (India) — en-IN</option>
-                  <option value="hi-IN">Hindi (हिन्दी) — hi-IN</option>
+                  <option value="hi-IN">Hindi → Hinglish (हिन्दी) — hi-IN</option>
                   <option value="en-US">English (US) — en-US</option>
                   <option value="ta-IN">Tamil (தமிழ்) — ta-IN</option>
                   <option value="te-IN">Telugu (తెలుగు) — te-IN</option>
                   <option value="bn-IN">Bengali (বাংলা) — bn-IN</option>
-                  <option value="mr-IN">Marathi (मराठी) — mr-IN</option>
+                  <option value="mr-IN">Marathi → Hinglish (मराठी) — mr-IN</option>
                 </select>
               </div>
 
               <div class="live-interim-box" aria-live="polite">
-                <span class="field-label">Live Interim Feed</span>
+                <span class="field-label">Live Interim Feed (Sanitized ASCII / Hinglish)</span>
                 <p id="live-interim-text" class="interim-readout" data-empty="true">
                   Waiting for voice input or test message…
                 </p>
+              </div>
+            </div>
+
+            <!-- Caption Window & Formatting Controls -->
+            <div class="format-controls-grid" aria-label="Caption window formatting settings">
+              <div class="field-group">
+                <label for="max-lines-select" class="field-label">HUD Lines</label>
+                <select id="max-lines-select" class="field-select">
+                  <option value="3" selected>3 lines (60 ch)</option>
+                  <option value="2">2 lines (40 ch)</option>
+                  <option value="1">1 line (20 ch)</option>
+                </select>
+              </div>
+
+              <div class="field-group">
+                <label for="max-cols-input" class="field-label">
+                  Chars / Line (<span id="max-cols-value" class="metric-mono">20</span> ·
+                  <span id="max-window-value" class="metric-mono">60</span> max)
+                </label>
+                <input
+                  type="range"
+                  id="max-cols-input"
+                  class="field-range"
+                  min="14"
+                  max="22"
+                  step="1"
+                  value="20"
+                />
+              </div>
+
+              <div class="field-group field-toggle-align">
+                <span class="field-label">OLED Text Pipeline</span>
+                <label class="toggle-control compact-toggle" for="hinglish-toggle">
+                  <input
+                    type="checkbox"
+                    id="hinglish-toggle"
+                    class="toggle-input"
+                    checked
+                  />
+                  <span class="toggle-track" aria-hidden="true">
+                    <span class="toggle-thumb"></span>
+                  </span>
+                  <span class="toggle-label">Hinglish &amp; ASCII</span>
+                </label>
               </div>
             </div>
 
@@ -285,26 +364,26 @@
             <!-- Manual Test Message Sender -->
             <form id="test-message-form" class="test-form" novalidate>
               <label for="test-message-input" class="field-label">
-                Custom Test Message (Manual BLE &amp; HUD Test)
+                Custom Test Message (Supports Devanagari Hindi, Emojis &amp; English)
               </label>
               <div class="test-form-row">
                 <input
                   type="text"
                   id="test-message-input"
                   class="field-input"
-                  placeholder="Type a caption to send directly to glasses…"
+                  placeholder="Try: नमस्ते class 👋 EchoSight HUD test…"
                   autocomplete="off"
                   maxlength="280"
                 />
                 <button type="submit" id="send-test-btn" class="btn btn-accent-subtle">
-                  Send to Glasses
+                  Send to HUD
                 </button>
               </div>
               <p id="test-message-error" class="field-error" role="alert" hidden></p>
             </form>
           </section>
 
-          <!-- Collapsible BLE & Hardware Settings Panel -->
+          <!-- Collapsible BLE & GATT Settings Panel -->
           <section id="settings-section" class="panel settings-panel" aria-labelledby="settings-heading">
             <button
               type="button"
@@ -314,8 +393,8 @@
               aria-controls="settings-body"
             >
               <span class="accordion-title-group">
-                <span id="settings-heading" class="section-heading">BLE &amp; Hardware Settings</span>
-                <span class="accordion-summary">Nordic UART Service (NUS) · 70 ms throttle · 20 B chunks</span>
+                <span id="settings-heading" class="section-heading">BLE GATT &amp; Streaming Config</span>
+                <span class="accordion-summary">EchoSight-HUD · NUS GATT (0001/0002/0003) · 70 ms · 20 B</span>
               </span>
               <span class="accordion-chevron" aria-hidden="true">
                 <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -326,6 +405,19 @@
 
             <div id="settings-body" class="accordion-body" hidden>
               <form id="ble-settings-form" class="settings-form" novalidate>
+                <div class="field-group">
+                  <label for="device-name-input" class="field-label">BLE Device Name Filter</label>
+                  <input
+                    type="text"
+                    id="device-name-input"
+                    class="field-input field-mono"
+                    value="EchoSight-HUD"
+                    spellcheck="false"
+                    autocomplete="off"
+                    placeholder="EchoSight-HUD (leave blank to filter by Service UUID only)"
+                  />
+                </div>
+
                 <div class="field-group">
                   <label for="service-uuid-input" class="field-label">BLE Service UUID (NUS Default)</label>
                   <input
@@ -339,12 +431,24 @@
                 </div>
 
                 <div class="field-group">
-                  <label for="tx-uuid-input" class="field-label">TX Write Characteristic UUID</label>
+                  <label for="tx-uuid-input" class="field-label">Write Characteristic UUID (Captions)</label>
                   <input
                     type="text"
                     id="tx-uuid-input"
                     class="field-input field-mono"
                     value="6e400002-b5a3-f393-e0a9-e50e24dcca9e"
+                    spellcheck="false"
+                    autocomplete="off"
+                  />
+                </div>
+
+                <div class="field-group">
+                  <label for="status-uuid-input" class="field-label">Status / Notify Characteristic UUID (IR Toggle State)</label>
+                  <input
+                    type="text"
+                    id="status-uuid-input"
+                    class="field-input field-mono"
+                    value="6e400003-b5a3-f393-e0a9-e50e24dcca9e"
                     spellcheck="false"
                     autocomplete="off"
                   />
@@ -390,14 +494,71 @@
               </form>
 
               <div class="protocol-note">
-                <h3 class="protocol-heading">ESP32 Packet Format</h3>
+                <h3 class="protocol-heading">EchoSight HUD BLE Protocol</h3>
                 <p class="protocol-text">
-                  Frames are UTF-8 encoded, wrapped to at most 3 lines of 21 characters joined by
-                  <code>\n</code> (<code>0x0A</code>), and terminated with carriage return
-                  <code>\r</code> (<code>0x0D</code>). Chunks are transmitted via
-                  <code>writeValueWithoutResponse()</code>. On the ESP32, append incoming BLE bytes
-                  until <code>0x0D</code>, split on <code>0x0A</code>, clear the SSD1306 buffer, and
-                  render lines 1–3.
+                  Captions are transliterated (Devanagari → Hinglish), emoji-mapped, filtered to
+                  printable ASCII, wrapped to <code>3 lines × 20 chars</code> (~60 chars max)
+                  joined by <code>\n</code> (<code>0x0A</code>), and terminated with
+                  <code>\r</code> (<code>0x0D</code>) over Write-Without-Response on
+                  <code>6e400002</code>. Incoming UTF-8 notifications (<code>"ON"</code> /
+                  <code>"OFF"</code>) on <code>6e400003</code> from the GPIO 4 IR sensor
+                  automatically resume or pause BLE caption streaming.
+                </p>
+              </div>
+            </div>
+          </section>
+
+          <!-- Hardware, Optics & Power Reference Panel -->
+          <section id="hardware-section" class="panel hardware-panel" aria-labelledby="hardware-heading">
+            <div class="panel-header compact-header">
+              <div class="panel-heading-group">
+                <h2 id="hardware-heading" class="section-heading">EchoSight Hardware, Optics &amp; Power</h2>
+                <p class="panel-meta">
+                  <span>100% Camera-Free · Privacy-Safe for Classrooms &amp; Conversations</span>
+                </p>
+              </div>
+            </div>
+
+            <div class="spec-grid">
+              <div class="spec-item">
+                <h3 class="spec-title">Folded Temple-Parallel Optics</h3>
+                <p class="spec-body">
+                  Compact <strong>25 mm</strong> diameter (<strong>3 g</strong>) aspherical biconvex
+                  lens (<code>f = 45 mm</code>), <strong>45° mirror</strong>, and
+                  <strong>45° acrylic combiner</strong>. Two-reflection temple-parallel alignment
+                  keeps software mirroring <code>false</code> by default (toggle Mirror Text ON for
+                  a single-reflection combiner).
+                </p>
+              </div>
+
+              <div class="spec-item">
+                <h3 class="spec-title">OLED Display &amp; I2C Wiring</h3>
+                <p class="spec-body">
+                  0.96" monochrome <strong>SSD1306</strong> I2C OLED (<code>128×64</code>, address
+                  <code>0x3C</code>) wired to ESP32 <code>GPIO 8 (SDA)</code> and
+                  <code>GPIO 9 (SCK)</code>. Zero camera hardware on the frame ensures full
+                  bystander and classroom privacy.
+                </p>
+              </div>
+
+              <div class="spec-item">
+                <h3 class="spec-title">Hands-Free IR Proximity Toggle</h3>
+                <p class="spec-body">
+                  Active-LOW <strong>LM393</strong> IR sensor on <code>GPIO 4</code> with a
+                  <code>600 ms</code> debounce cooldown. A <strong>2–4 cm</strong> hand wave toggles
+                  the OLED ON/OFF and pushes <code>"ON"</code> / <code>"OFF"</code> BLE notifications
+                  on <code>6e400003</code> to pause or resume streaming here.
+                </p>
+              </div>
+
+              <div class="spec-item">
+                <h3 class="spec-title">Charging &amp; Battery Sensing</h3>
+                <p class="spec-body">
+                  Protected <strong>TP4056</strong> USB-C module (<code>DW01A + 8205A</code>) with a
+                  <strong>3.7V Li-ion/LiPo</strong> cell and an <strong>SPDT slide switch</strong>
+                  (set OFF while charging or flashing). A <strong>1:2 divider</strong> using two
+                  <code>100kΩ</code> (1/4W, 1%) resistors on <code>GPIO 3</code> maps
+                  <code>3.30V–4.20V</code> to <code>0%–100%</code> (or <code>USB</code> on 5V).
                 </p>
               </div>
             </div>
@@ -455,14 +616,21 @@
             <div id="transcript-empty" class="transcript-empty">
               <p class="empty-title">No finalized captions yet</p>
               <p class="empty-subtitle">
-                Tap Start Listening to transcribe speech continuously, or use Send to Glasses to log
-                a test message here.
+                Tap Start Listening to transcribe English or Hindi continuously, or use Send to HUD
+                to log a test caption here.
               </p>
             </div>
           </div>
         </aside>
       </div>
     </main>
+
+    <footer class="app-footer">
+      <div class="app-footer-inner">
+        <span>EchoSight HUD · Camera-Free Assistive Live-Caption Smart Glasses Companion</span>
+        <span>BLE Filter: <code class="footer-code">EchoSight-HUD</code> · Privacy-First On-Browser STT</span>
+      </div>
+    </footer>
 
     <script type="module" src="./script.js"></script>
   </body>

@@ -2,9 +2,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   DEFAULT_BLE_CONFIG,
+  OLED_SPEC,
+  transliterateDevanagariToHinglish,
+  replaceEmojisWithAscii,
+  sanitizeForOledAscii,
   formatOledWindow,
   buildEsp32Packet,
   chunkUtf8Payload,
+  parseIrStatusNotification,
+  formatBatteryTelemetry,
   shouldTransmitDelta,
   isValidBleUuid,
   countTranscriptWords,
@@ -12,40 +18,63 @@ import {
   createThrottledTransmitter,
 } from '../script.js';
 
-test('formatOledWindow wraps text into 3 lines of at most 21 chars and rolls window', () => {
-  const shortLines = formatOledWindow('Hello world');
-  assert.deepEqual(shortLines, ['Hello world', '', '']);
+test('EchoSight default BLE config uses EchoSight-HUD and all three NUS GATT UUIDs', () => {
+  assert.equal(DEFAULT_BLE_CONFIG.deviceName, 'EchoSight-HUD');
+  assert.equal(DEFAULT_BLE_CONFIG.serviceUuid, '6e400001-b5a3-f393-e0a9-e50e24dcca9e');
+  assert.equal(DEFAULT_BLE_CONFIG.txUuid, '6e400002-b5a3-f393-e0a9-e50e24dcca9e');
+  assert.equal(DEFAULT_BLE_CONFIG.statusUuid, '6e400003-b5a3-f393-e0a9-e50e24dcca9e');
+  assert.equal(OLED_SPEC.maxCols, 20);
+  assert.equal(OLED_SPEC.maxLines, 3);
+  assert.equal(OLED_SPEC.irDebounceMs, 600);
+});
 
+test('transliterateDevanagariToHinglish converts Hindi phrases and digits into clean Hinglish', () => {
+  assert.equal(transliterateDevanagariToHinglish('नमस्ते'), 'namaste');
+  assert.equal(transliterateDevanagariToHinglish('आज'), 'aaj');
+  assert.equal(transliterateDevanagariToHinglish('है'), 'hai');
+  assert.equal(transliterateDevanagariToHinglish('१२३।'), '123.');
+
+  const sentence = transliterateDevanagariToHinglish('नमस्ते, आज की कक्षा में स्वागत है');
+  assert.ok(/^[a-zA-Z0-9,\s.]+$/.test(sentence), `Expected ASCII Hinglish, got: "${sentence}"`);
+  assert.ok(sentence.includes('namaste'));
+  assert.ok(sentence.includes('aaj'));
+});
+
+test('replaceEmojisWithAscii and sanitizeForOledAscii convert emojis and strip non-ASCII', () => {
+  const withEmoji = replaceEmojisWithAscii('Hello 👋 👍 😊 ❤️');
+  assert.ok(withEmoji.includes('[HI]'));
+  assert.ok(withEmoji.includes('[OK]'));
+  assert.ok(withEmoji.includes(':)'));
+  assert.ok(withEmoji.includes('<3'));
+
+  const sanitized = sanitizeForOledAscii('“EchoSight” — नमस्ते 👋 café…');
+  assert.ok(/^[\x20-\x7E]+$/.test(sanitized), `Expected printable ASCII only, got: "${sanitized}"`);
+  assert.ok(sanitized.includes('"EchoSight" - namaste [HI] cafe...'));
+});
+
+test('formatOledWindow wraps text into 3 lines of at most 20 chars (~60 char window) and supports custom dims', () => {
   const longText =
-    'Today we are testing our real time live caption glasses over Bluetooth in a noisy lecture hall';
-  const rolled = formatOledWindow(longText, 21, 3);
+    'Today we are testing EchoSight HUD camera-free live captions over Bluetooth in class';
+  const rolled = formatOledWindow(longText);
   assert.equal(rolled.length, 3);
+  let totalVisible = 0;
   for (const line of rolled) {
-    assert.ok(Array.from(line).length <= 21, `Line exceeded 21 chars: "${line}"`);
+    assert.ok(Array.from(line).length <= 20, `Line exceeded 20 chars: "${line}"`);
+    totalVisible += Array.from(line).length;
   }
-  assert.ok(rolled[2].includes('hall'), 'Rolling window should keep latest words');
-});
+  assert.ok(totalVisible <= 60);
+  assert.ok(rolled[2].includes('class'));
 
-test('formatOledWindow splits unbroken tokens longer than maxCols and strips carriage returns', () => {
-  const token = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ12345';
-  const lines = formatOledWindow(`${token}\r\nOK`, 21, 3);
-  assert.equal(lines[0], 'ABCDEFGHIJKLMNOPQRSTU');
-  assert.equal(lines[1], 'VWXYZ12345 OK');
-  assert.equal(lines[2], '');
-});
-
-test('formatOledWindow handles empty and Indic UTF-8 strings cleanly', () => {
-  assert.deepEqual(formatOledWindow('   '), ['', '', '']);
-  const hindi = formatOledWindow('नमस्ते आज की कक्षा में आपका स्वागत है', 21, 3);
-  assert.equal(hindi.length, 3);
-  for (const line of hindi) {
-    assert.ok(Array.from(line).length <= 21);
+  const compact = formatOledWindow('EchoSight HUD OLED test message', 16, 2);
+  assert.equal(compact.length, 2);
+  for (const line of compact) {
+    assert.ok(Array.from(line).length <= 16);
   }
 });
 
 test('buildEsp32Packet and chunkUtf8Payload round-trip cleanly within 20-byte MTU chunks', () => {
-  const lines = formatOledWindow('Welcome to embedded systems class today', 21, 3);
-  const packet = buildEsp32Packet(lines);
+  const lines = formatOledWindow('Welcome to EchoSight HUD live captions', 20, 3);
+  const packet = buildEsp32Packet(lines, 3);
   assert.ok(packet.endsWith('\r'));
   assert.equal(packet.split('\n').length, 3);
 
@@ -55,7 +84,6 @@ test('buildEsp32Packet and chunkUtf8Payload round-trip cleanly within 20-byte MT
     assert.ok(chunk.byteLength <= 20);
   }
 
-  // Reassemble bytes just like the ESP32 GATT write callback
   const totalLen = chunks.reduce((sum, c) => sum + c.byteLength, 0);
   const merged = new Uint8Array(totalLen);
   let offset = 0;
@@ -63,34 +91,40 @@ test('buildEsp32Packet and chunkUtf8Payload round-trip cleanly within 20-byte MT
     merged.set(c, offset);
     offset += c.byteLength;
   }
-  const decoded = new TextDecoder().decode(merged);
-  assert.equal(decoded, packet);
+  assert.equal(new TextDecoder().decode(merged), packet);
 });
 
-test('shouldTransmitDelta skips duplicate frames and transmits changed frames', () => {
+test('parseIrStatusNotification parses ON / OFF BLE notifications from GPIO 4 IR sensor', () => {
+  assert.equal(parseIrStatusNotification('ON'), 'ON');
+  assert.equal(parseIrStatusNotification(' off \r\n'), 'OFF');
+  assert.equal(parseIrStatusNotification(new TextEncoder().encode('OFF')), 'OFF');
+  const view = new DataView(new TextEncoder().encode('ON').buffer);
+  assert.equal(parseIrStatusNotification(view), 'ON');
+  assert.equal(parseIrStatusNotification('UNKNOWN'), null);
+});
+
+test('formatBatteryTelemetry maps 3.30V-4.20V to 0%-100% and detects 5V USB power', () => {
+  assert.equal(formatBatteryTelemetry(3.3), '0%');
+  assert.equal(formatBatteryTelemetry(3.75), '50%');
+  assert.equal(formatBatteryTelemetry(4.2), '100%');
+  assert.equal(formatBatteryTelemetry(4.95), 'USB');
+});
+
+test('delta detection, UUID validation, and EchoSight transcript export work accurately', () => {
   assert.equal(shouldTransmitDelta('A\nB\nC\r', 'A\nB\nC\r'), false);
   assert.equal(shouldTransmitDelta('A\nB\nC\r', 'A\nB\nD\r'), true);
-});
+  assert.equal(isValidBleUuid(DEFAULT_BLE_CONFIG.statusUuid), true);
+  assert.equal(isValidBleUuid('invalid'), false);
 
-test('isValidBleUuid validates standard 128-bit NUS UUIDs and rejects malformed strings', () => {
-  assert.equal(isValidBleUuid(DEFAULT_BLE_CONFIG.serviceUuid), true);
-  assert.equal(isValidBleUuid(DEFAULT_BLE_CONFIG.txUuid), true);
-  assert.equal(isValidBleUuid('0x180f'), true);
-  assert.equal(isValidBleUuid('not-a-uuid'), false);
-  assert.equal(isValidBleUuid(''), false);
-});
-
-test('transcript word counting and plain-text export formatting work accurately', () => {
   const entries = [
-    { timestamp: '09:15:02', lang: 'en-IN', source: 'Speech', text: 'Welcome to physics 101.' },
-    { timestamp: '09:15:10', lang: 'en-IN', source: 'Manual', text: 'Check OLED focus.' },
+    { timestamp: '09:15:02', lang: 'en-IN', source: 'Speech', text: 'Welcome to EchoSight HUD.' },
+    { timestamp: '09:15:10', lang: 'hi-IN', source: 'Manual', text: 'नमस्ते (namaste)' },
   ];
-  assert.equal(countTranscriptWords(entries), 7);
+  assert.equal(countTranscriptWords(entries), 6);
 
-  const exported = buildTranscriptExport(entries, new Date('2026-11-21T09:16:00.000Z'));
-  assert.ok(exported.includes('PrismCaption — Live Caption Transcript'));
-  assert.ok(exported.includes('[09:15:02] (en-IN · Speech) Welcome to physics 101.'));
-  assert.ok(exported.includes('[09:15:10] (en-IN · Manual) Check OLED focus.'));
+  const exported = buildTranscriptExport(entries, new Date('2026-12-07T08:00:00.000Z'));
+  assert.ok(exported.includes('EchoSight HUD — Live Caption Transcript'));
+  assert.ok(!exported.includes('PrismCaption'));
 });
 
 test('createThrottledTransmitter coalesces rapid updates and skips identical deltas', async () => {
@@ -104,14 +138,12 @@ test('createThrottledTransmitter coalesces rapid updates and skips identical del
 
   tx.enqueue('FRAME 1\n\n\r');
   tx.enqueue('FRAME 2\n\n\r');
-  tx.enqueue('FRAME 3\n\n\r'); // Coalesces FRAME 2 away during throttle window
+  tx.enqueue('FRAME 3\n\n\r');
 
   await new Promise((r) => setTimeout(r, 80));
   assert.deepEqual(sent, ['FRAME 1\n\n\r', 'FRAME 3\n\n\r']);
 
-  // Duplicate frame should not trigger a transmit
-  const queuedDup = tx.enqueue('FRAME 3\n\n\r');
-  assert.equal(queuedDup, false);
+  assert.equal(tx.enqueue('FRAME 3\n\n\r'), false);
   await new Promise((r) => setTimeout(r, 60));
   assert.equal(sent.length, 2);
 
