@@ -3,23 +3,23 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#080A0C" />
-    <title>EchoSight — Live Caption Smart Glasses Companion</title>
+    <meta name="theme-color" content="#060709" />
+    <title>EchoSight — Live Caption Smart Glasses</title>
     <meta
       name="description"
-      content="Camera-free, ultra-low-latency live-caption companion web app for EchoSight HUD DIY ESP32 SSD1306 OLED smart glasses with Hinglish transliteration and hands-free IR toggle."
+      content="Camera-free live-caption companion web app for EchoSight HUD ESP32 SSD1306 smart glasses."
     />
-    <meta property="og:title" content="EchoSight — Live Caption Smart Glasses Companion" />
+    <meta property="og:title" content="EchoSight — Live Caption Smart Glasses" />
     <meta
       property="og:description"
-      content="Camera-free live captions, Devanagari-to-Hinglish transliteration, and Web Bluetooth streaming for EchoSight HUD smart glasses."
+      content="Camera-free live captions, Hinglish transliteration, and Web Bluetooth streaming for EchoSight HUD."
     />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Manrope:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
     <link rel="stylesheet" href="./style.css" />
@@ -27,364 +27,182 @@
   <body>
     <header class="topbar" role="banner">
       <div class="topbar-inner">
-        <a href="#hud-section" class="brand-wordmark">EchoSight</a>
+        <span class="brand-wordmark">EchoSight</span>
 
-        <nav class="topbar-nav" aria-label="Primary sections">
-          <a href="#hud-section" class="nav-link">EchoSight HUD</a>
-          <a href="#controls-section" class="nav-link">Controls</a>
-          <a href="#hardware-section" class="nav-link">Hardware</a>
-          <a href="#transcript-section" class="nav-link">Transcript</a>
-        </nav>
-
-        <div class="topbar-action">
-          <button
-            type="button"
-            id="header-ble-btn"
-            class="btn btn-topbar"
-            aria-label="Connect EchoSight HUD over Bluetooth"
-          >
-            Connect HUD
-          </button>
+        <div class="topbar-status" aria-label="Live connection and HUD status">
+          <span class="status-item">
+            <span id="ble-status-dot" class="live-dot" data-state="simulator" aria-hidden="true"></span>
+            <span id="metric-ble-status" data-testid="ble-status">Simulator</span>
+          </span>
+          <span class="status-sep" aria-hidden="true">·</span>
+          <span class="status-item">
+            <span id="hud-state-dot" class="live-dot" data-state="on" aria-hidden="true"></span>
+            <span id="metric-hud-state" data-testid="hud-state">HUD ON</span>
+          </span>
+          <span class="status-sep hide-xs" aria-hidden="true">·</span>
+          <span class="status-item metric-mono hide-xs">
+            <span id="metric-packet-count" data-testid="packet-count">0</span>
+            <span>tx</span>
+            <span aria-hidden="true">/</span>
+            <span id="metric-latency" data-testid="update-interval">—</span><span>ms</span>
+          </span>
         </div>
       </div>
     </header>
 
     <main class="app-shell">
-      <!-- Graceful browser capability / HTTPS warning banner -->
-      <section
-        id="compat-banner"
-        class="alert-banner"
-        role="status"
-        aria-live="polite"
-        hidden
-      >
-        <div class="alert-banner-body">
-          <strong id="compat-title" class="alert-title">Simulator Mode Active</strong>
-          <p id="compat-message" class="alert-text"></p>
-        </div>
+      <div id="compat-banner" class="notice-strip" role="status" aria-live="polite" hidden>
+        <p id="compat-message" class="notice-text"></p>
         <button
           type="button"
           id="compat-dismiss-btn"
-          class="btn-text-subtle"
-          aria-label="Dismiss browser compatibility notice"
+          class="btn-plain"
+          aria-label="Dismiss browser notice"
         >
           Dismiss
         </button>
-      </section>
+      </div>
 
-      <!-- Runtime error / status notice strip -->
-      <div
-        id="runtime-notice"
-        class="runtime-notice"
-        role="alert"
-        aria-live="assertive"
-        hidden
-      >
-        <span id="runtime-notice-text"></span>
+      <div id="runtime-notice" class="notice-strip" role="alert" aria-live="assertive" hidden>
+        <span id="runtime-notice-text" class="notice-text"></span>
         <button
           type="button"
           id="runtime-notice-close"
-          class="btn-text-subtle"
+          class="btn-plain"
           aria-label="Dismiss notification"
         >
           Close
         </button>
       </div>
 
-      <!-- Live Telemetry Metrics Bar -->
-      <section class="metrics-bar" aria-label="Live streaming metrics">
-        <div class="metric-cell">
-          <span class="metric-label">BLE Link</span>
-          <span class="metric-value-row">
-            <span id="ble-status-dot" class="live-dot" data-state="simulator" aria-hidden="true"></span>
-            <span id="metric-ble-status" class="metric-value" data-testid="ble-status">Simulator Mode</span>
-          </span>
-        </div>
-
-        <div class="metric-cell">
-          <span class="metric-label">HUD Captions</span>
-          <span class="metric-value-row">
-            <span id="hud-state-dot" class="live-dot" data-state="on" aria-hidden="true"></span>
-            <span id="metric-hud-state" class="metric-value" data-testid="hud-state">ON · Ready</span>
-          </span>
-        </div>
-
-        <div class="metric-cell">
-          <span class="metric-label">Packets Sent</span>
-          <span class="metric-value-row">
-            <span id="metric-packet-count" class="metric-value metric-mono" data-testid="packet-count">0</span>
-            <span class="metric-unit">frames</span>
-            <span class="metric-sep" aria-hidden="true">·</span>
-            <span id="metric-latency" class="metric-value metric-mono" data-testid="update-interval">—</span>
-            <span class="metric-unit">ms</span>
-          </span>
-        </div>
-
-        <div class="metric-cell">
-          <span class="metric-label">Speech Engine</span>
-          <span class="metric-value-row">
-            <span id="metric-speech-status" class="metric-value" data-testid="speech-status">Idle</span>
-          </span>
-        </div>
-      </section>
-
-      <!-- Main Responsive Split Workspace -->
       <div class="workspace-grid">
-        <!-- Left / Primary Column: EchoSight HUD Simulator, Controls, BLE Config, Hardware -->
+        <!-- Left Column: OLED HUD, Primary Controls, Collapsible Settings & Hardware -->
         <div class="primary-column">
-          <!-- 128x64 SSD1306 EchoSight HUD Simulator -->
-          <section id="hud-section" class="panel hud-panel" aria-labelledby="hud-heading">
-            <div class="panel-header">
-              <div class="panel-heading-group">
-                <h1 id="hud-heading" class="panel-title">EchoSight HUD Simulator</h1>
-                <p class="panel-meta">
+          <section class="hud-stage" aria-labelledby="hud-heading">
+            <div class="hud-header">
+              <div>
+                <h1 id="hud-heading" class="hud-title">EchoSight HUD</h1>
+                <p class="hud-meta">
                   <span>Camera-Free</span>
                   <span aria-hidden="true">·</span>
-                  <span>SSD1306 128×64 (0x3C)</span>
+                  <span id="hud-window-label" class="metric-mono">3×20</span>
                   <span aria-hidden="true">·</span>
-                  <span id="hud-window-label" class="metric-mono">3 lines × 20 chars</span>
-                  <span aria-hidden="true">·</span>
-                  <span id="hud-optical-label">2-reflection temple-parallel</span>
+                  <span id="hud-optical-label">Normal</span>
                 </p>
               </div>
 
-              <div class="hud-toolbar">
-                <div class="segmented-control" role="group" aria-label="OLED phosphor color">
-                  <button
-                    type="button"
-                    id="tint-green-btn"
-                    class="segment-btn is-active"
-                    aria-pressed="true"
-                  >
-                    Green
-                  </button>
-                  <button
-                    type="button"
-                    id="tint-white-btn"
-                    class="segment-btn"
-                    aria-pressed="false"
-                  >
-                    White
-                  </button>
-                </div>
-
+              <div class="hud-controls">
                 <label class="toggle-control" for="mirror-toggle">
-                  <input
-                    type="checkbox"
-                    id="mirror-toggle"
-                    class="toggle-input"
-                    aria-describedby="hud-optical-label"
-                  />
+                  <input type="checkbox" id="mirror-toggle" class="toggle-input" />
                   <span class="toggle-track" aria-hidden="true">
                     <span class="toggle-thumb"></span>
                   </span>
-                  <span class="toggle-label">Mirror Text</span>
+                  <span class="toggle-label">Mirror</span>
                 </label>
+
+                <button
+                  type="button"
+                  id="hud-power-btn"
+                  class="btn-pill"
+                  data-hud-on="true"
+                  aria-pressed="true"
+                >
+                  HUD ON
+                </button>
               </div>
             </div>
 
-            <!-- Hardware OLED Display Frame (Exact 2:1 Aspect Ratio) -->
-            <div class="oled-housing">
-              <div class="oled-bezel">
-                <div
-                  id="oled-screen"
-                  class="oled-screen"
-                  data-tint="green"
-                  data-mirrored="false"
-                  data-hud-on="true"
-                  data-testid="oled-screen"
-                  aria-live="polite"
-                  aria-label="Simulated 128 by 64 EchoSight HUD OLED display output"
-                >
-                  <div class="oled-pixel-grid" aria-hidden="true"></div>
-                  <div id="oled-content" class="oled-content">
-                    <div id="oled-line-1" class="oled-line">ECHOSIGHT HUD READY</div>
-                    <div id="oled-line-2" class="oled-line">CAMERA-FREE CAPTIONS</div>
-                    <div id="oled-line-3" class="oled-line">TAP START TO LISTEN</div>
-                  </div>
-                  <div id="oled-standby-overlay" class="oled-standby-overlay" hidden>
-                    <span class="oled-standby-title">OLED OFF · CAPTIONS PAUSED</span>
-                    <span id="oled-standby-reason" class="oled-standby-sub">
-                      Wave 2–4 cm past IR sensor or tap Resume HUD
-                    </span>
-                  </div>
+            <div class="oled-bezel">
+              <div
+                id="oled-screen"
+                class="oled-screen"
+                data-mirrored="false"
+                data-hud-on="true"
+                data-testid="oled-screen"
+                aria-live="polite"
+                aria-label="Simulated 128 by 64 EchoSight HUD OLED display"
+              >
+                <div class="oled-pixel-grid" aria-hidden="true"></div>
+                <div id="oled-content" class="oled-content">
+                  <div id="oled-line-1" class="oled-line">ECHOSIGHT HUD READY</div>
+                  <div id="oled-line-2" class="oled-line">CAMERA-FREE CAPTIONS</div>
+                  <div id="oled-line-3" class="oled-line">TAP START TO LISTEN</div>
                 </div>
-              </div>
-
-              <div class="oled-footer-row">
-                <div class="oled-hardware-caption">
-                  <span id="oled-byte-count" class="metric-mono">62 B ASCII</span>
-                  <span aria-hidden="true">·</span>
-                  <span id="oled-chunk-count" class="metric-mono">4 BLE chunks</span>
-                  <span aria-hidden="true">·</span>
-                  <span id="oled-delta-state">Ready</span>
-                </div>
-
-                <div class="hud-power-actions">
-                  <button
-                    type="button"
-                    id="ir-wave-btn"
-                    class="btn btn-compact"
-                    aria-label="Simulate LM393 IR proximity hand wave to toggle HUD on or off"
-                  >
-                    Simulate IR Wave
-                  </button>
-                  <button
-                    type="button"
-                    id="hud-power-btn"
-                    class="btn btn-compact"
-                    data-hud-on="true"
-                    aria-pressed="true"
-                  >
-                    Pause HUD
-                  </button>
+                <div id="oled-standby-overlay" class="oled-standby-overlay" hidden>
+                  <span class="oled-standby-title">HUD PAUSED</span>
+                  <span id="oled-standby-reason" class="oled-standby-sub">
+                    Wave past IR sensor or tap HUD OFF to resume
+                  </span>
                 </div>
               </div>
             </div>
           </section>
 
-          <!-- Primary Controls Deck -->
-          <section id="controls-section" class="panel controls-panel" aria-labelledby="controls-heading">
-            <div class="panel-header compact-header">
-              <h2 id="controls-heading" class="section-heading">Caption Controls</h2>
-              <button
-                type="button"
-                id="demo-stream-btn"
-                class="btn-text-action"
-                aria-label="Run simulated live Hinglish and English caption stream"
-              >
-                Simulate Speech
-              </button>
-            </div>
-
-            <!-- Large Thumb-Friendly Primary Action Buttons -->
-            <div class="primary-actions-grid">
+          <section class="controls-block" aria-label="Caption controls">
+            <div class="primary-actions">
               <button
                 type="button"
                 id="listen-toggle-btn"
-                class="btn btn-primary-action"
+                class="btn btn-primary"
                 data-listening="false"
                 aria-pressed="false"
               >
-                <span class="btn-icon" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
-                    <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
-                    <line x1="12" x2="12" y1="19" y2="22" />
-                  </svg>
-                </span>
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
+                  <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+                  <line x1="12" x2="12" y1="19" y2="22" />
+                </svg>
                 <span id="listen-btn-label">Start Listening</span>
               </button>
 
               <button
                 type="button"
                 id="ble-connect-btn"
-                class="btn btn-secondary-action"
+                class="btn btn-secondary"
                 data-connected="false"
                 aria-pressed="false"
               >
-                <span class="btn-icon" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="m7 7 10 10-5 5V2l5 5L7 17" />
-                  </svg>
-                </span>
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="m7 7 10 10-5 5V2l5 5L7 17" />
+                </svg>
                 <span id="ble-btn-label">Connect EchoSight-HUD</span>
               </button>
             </div>
 
-            <!-- Language Selector & Live Speech Readout -->
-            <div class="controls-subgrid">
+            <div class="input-stack">
               <div class="field-group">
-                <label for="language-select" class="field-label">Speech Language</label>
+                <label for="language-select" class="field-label">Language</label>
                 <select id="language-select" class="field-select">
-                  <option value="en-IN" selected>English (India) — en-IN</option>
-                  <option value="hi-IN">Hindi → Hinglish (हिन्दी) — hi-IN</option>
-                  <option value="en-US">English (US) — en-US</option>
-                  <option value="ta-IN">Tamil (தமிழ்) — ta-IN</option>
-                  <option value="te-IN">Telugu (తెలుగు) — te-IN</option>
-                  <option value="bn-IN">Bengali (বাংলা) — bn-IN</option>
-                  <option value="mr-IN">Marathi → Hinglish (मराठी) — mr-IN</option>
+                  <option value="en-IN" selected>English (India) · en-IN</option>
+                  <option value="hi-IN">Hindi → Hinglish · hi-IN</option>
+                  <option value="en-US">English (US) · en-US</option>
+                  <option value="ta-IN">Tamil · ta-IN</option>
+                  <option value="te-IN">Telugu · te-IN</option>
+                  <option value="bn-IN">Bengali · bn-IN</option>
+                  <option value="mr-IN">Marathi → Hinglish · mr-IN</option>
                 </select>
               </div>
 
-              <div class="live-interim-box" aria-live="polite">
-                <span class="field-label">Live Interim Feed (Sanitized ASCII / Hinglish)</span>
-                <p id="live-interim-text" class="interim-readout" data-empty="true">
-                  Waiting for voice input or test message…
-                </p>
-              </div>
-            </div>
-
-            <!-- Caption Window & Formatting Controls -->
-            <div class="format-controls-grid" aria-label="Caption window formatting settings">
-              <div class="field-group">
-                <label for="max-lines-select" class="field-label">HUD Lines</label>
-                <select id="max-lines-select" class="field-select">
-                  <option value="3" selected>3 lines (60 ch)</option>
-                  <option value="2">2 lines (40 ch)</option>
-                  <option value="1">1 line (20 ch)</option>
-                </select>
-              </div>
-
-              <div class="field-group">
-                <label for="max-cols-input" class="field-label">
-                  Chars / Line (<span id="max-cols-value" class="metric-mono">20</span> ·
-                  <span id="max-window-value" class="metric-mono">60</span> max)
-                </label>
-                <input
-                  type="range"
-                  id="max-cols-input"
-                  class="field-range"
-                  min="14"
-                  max="22"
-                  step="1"
-                  value="20"
-                />
-              </div>
-
-              <div class="field-group field-toggle-align">
-                <span class="field-label">OLED Text Pipeline</span>
-                <label class="toggle-control compact-toggle" for="hinglish-toggle">
+              <form id="test-message-form" class="field-group" novalidate>
+                <label for="test-message-input" class="field-label">Send Test Caption</label>
+                <div class="inline-form">
                   <input
-                    type="checkbox"
-                    id="hinglish-toggle"
-                    class="toggle-input"
-                    checked
+                    type="text"
+                    id="test-message-input"
+                    class="field-input"
+                    placeholder="Type English, Hindi (नमस्ते), or emojis…"
+                    autocomplete="off"
+                    maxlength="280"
                   />
-                  <span class="toggle-track" aria-hidden="true">
-                    <span class="toggle-thumb"></span>
-                  </span>
-                  <span class="toggle-label">Hinglish &amp; ASCII</span>
-                </label>
-              </div>
+                  <button type="submit" id="send-test-btn" class="btn btn-subtle">Send</button>
+                </div>
+                <p id="test-message-error" class="field-error" role="alert" hidden></p>
+              </form>
             </div>
-
-            <hr class="divider" />
-
-            <!-- Manual Test Message Sender -->
-            <form id="test-message-form" class="test-form" novalidate>
-              <label for="test-message-input" class="field-label">
-                Custom Test Message (Supports Devanagari Hindi, Emojis &amp; English)
-              </label>
-              <div class="test-form-row">
-                <input
-                  type="text"
-                  id="test-message-input"
-                  class="field-input"
-                  placeholder="Try: नमस्ते class 👋 EchoSight HUD test…"
-                  autocomplete="off"
-                  maxlength="280"
-                />
-                <button type="submit" id="send-test-btn" class="btn btn-accent-subtle">
-                  Send to HUD
-                </button>
-              </div>
-              <p id="test-message-error" class="field-error" role="alert" hidden></p>
-            </form>
           </section>
 
-          <!-- Collapsible BLE & GATT Settings Panel -->
-          <section id="settings-section" class="panel settings-panel" aria-labelledby="settings-heading">
+          <!-- Collapsible Settings (Caption Format + BLE GATT UUIDs) -->
+          <section class="disclosure-section" aria-labelledby="settings-heading">
             <button
               type="button"
               id="settings-toggle-btn"
@@ -392,216 +210,164 @@
               aria-expanded="false"
               aria-controls="settings-body"
             >
-              <span class="accordion-title-group">
-                <span id="settings-heading" class="section-heading">BLE GATT &amp; Streaming Config</span>
-                <span class="accordion-summary">EchoSight-HUD · NUS GATT (0001/0002/0003) · 70 ms · 20 B</span>
-              </span>
-              <span class="accordion-chevron" aria-hidden="true">
-                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <span id="settings-heading" class="accordion-title">Settings</span>
+              <span class="accordion-meta">
+                <span id="settings-summary">EchoSight-HUD · 3×20 · 70 ms</span>
+                <svg class="accordion-chevron" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <path d="m6 9 6 6 6-6" />
                 </svg>
               </span>
             </button>
 
             <div id="settings-body" class="accordion-body" hidden>
+              <div class="settings-grid-3">
+                <div class="field-group">
+                  <label for="max-lines-select" class="field-label">Lines</label>
+                  <select id="max-lines-select" class="field-select">
+                    <option value="3" selected>3 lines</option>
+                    <option value="2">2 lines</option>
+                    <option value="1">1 line</option>
+                  </select>
+                </div>
+
+                <div class="field-group">
+                  <label for="max-cols-input" class="field-label">
+                    Width (<span id="max-cols-value" class="metric-mono">20</span> ch ·
+                    <span id="max-window-value" class="metric-mono">60</span> max)
+                  </label>
+                  <input type="range" id="max-cols-input" class="field-range" min="14" max="22" step="1" value="20" />
+                </div>
+
+                <div class="field-group field-toggle-align">
+                  <span class="field-label">Text Filter</span>
+                  <label class="toggle-control" for="hinglish-toggle">
+                    <input type="checkbox" id="hinglish-toggle" class="toggle-input" checked />
+                    <span class="toggle-track" aria-hidden="true"><span class="toggle-thumb"></span></span>
+                    <span class="toggle-label">Hinglish / ASCII</span>
+                  </label>
+                </div>
+              </div>
+
               <form id="ble-settings-form" class="settings-form" novalidate>
-                <div class="field-group">
-                  <label for="device-name-input" class="field-label">BLE Device Name Filter</label>
-                  <input
-                    type="text"
-                    id="device-name-input"
-                    class="field-input field-mono"
-                    value="EchoSight-HUD"
-                    spellcheck="false"
-                    autocomplete="off"
-                    placeholder="EchoSight-HUD (leave blank to filter by Service UUID only)"
-                  />
-                </div>
-
-                <div class="field-group">
-                  <label for="service-uuid-input" class="field-label">BLE Service UUID (NUS Default)</label>
-                  <input
-                    type="text"
-                    id="service-uuid-input"
-                    class="field-input field-mono"
-                    value="6e400001-b5a3-f393-e0a9-e50e24dcca9e"
-                    spellcheck="false"
-                    autocomplete="off"
-                  />
-                </div>
-
-                <div class="field-group">
-                  <label for="tx-uuid-input" class="field-label">Write Characteristic UUID (Captions)</label>
-                  <input
-                    type="text"
-                    id="tx-uuid-input"
-                    class="field-input field-mono"
-                    value="6e400002-b5a3-f393-e0a9-e50e24dcca9e"
-                    spellcheck="false"
-                    autocomplete="off"
-                  />
-                </div>
-
-                <div class="field-group">
-                  <label for="status-uuid-input" class="field-label">Status / Notify Characteristic UUID (IR Toggle State)</label>
-                  <input
-                    type="text"
-                    id="status-uuid-input"
-                    class="field-input field-mono"
-                    value="6e400003-b5a3-f393-e0a9-e50e24dcca9e"
-                    spellcheck="false"
-                    autocomplete="off"
-                  />
-                </div>
-
-                <div class="settings-two-col">
+                <div class="settings-grid-2">
                   <div class="field-group">
-                    <label for="throttle-ms-input" class="field-label">
-                      BLE Throttle Interval (<span id="throttle-ms-value" class="metric-mono">70</span> ms)
-                    </label>
-                    <input
-                      type="range"
-                      id="throttle-ms-input"
-                      class="field-range"
-                      min="40"
-                      max="200"
-                      step="10"
-                      value="70"
-                    />
+                    <label for="device-name-input" class="field-label">BLE Device Name</label>
+                    <input type="text" id="device-name-input" class="field-input field-mono" value="EchoSight-HUD" spellcheck="false" autocomplete="off" />
                   </div>
 
                   <div class="field-group">
-                    <label for="chunk-size-input" class="field-label">BLE Packet Chunk Size</label>
+                    <label for="chunk-size-input" class="field-label">Chunk Size</label>
                     <select id="chunk-size-input" class="field-select field-mono">
-                      <option value="20" selected>20 bytes (BLE 4.2 Safe Default)</option>
-                      <option value="64">64 bytes (Negotiated MTU)</option>
-                      <option value="128">128 bytes (High-MTU ESP32)</option>
-                      <option value="180">180 bytes (BLE 5.0 Max)</option>
+                      <option value="20" selected>20 B (BLE 4.2)</option>
+                      <option value="64">64 B (MTU)</option>
+                      <option value="128">128 B (ESP32)</option>
+                      <option value="180">180 B (BLE 5.0)</option>
                     </select>
                   </div>
+                </div>
+
+                <div class="field-group">
+                  <label for="service-uuid-input" class="field-label">Service UUID</label>
+                  <input type="text" id="service-uuid-input" class="field-input field-mono" value="6e400001-b5a3-f393-e0a9-e50e24dcca9e" spellcheck="false" autocomplete="off" />
+                </div>
+
+                <div class="field-group">
+                  <label for="tx-uuid-input" class="field-label">Write UUID (Captions)</label>
+                  <input type="text" id="tx-uuid-input" class="field-input field-mono" value="6e400002-b5a3-f393-e0a9-e50e24dcca9e" spellcheck="false" autocomplete="off" />
+                </div>
+
+                <div class="field-group">
+                  <label for="status-uuid-input" class="field-label">Notify UUID (IR State)</label>
+                  <input type="text" id="status-uuid-input" class="field-input field-mono" value="6e400003-b5a3-f393-e0a9-e50e24dcca9e" spellcheck="false" autocomplete="off" />
+                </div>
+
+                <div class="field-group">
+                  <label for="throttle-ms-input" class="field-label">
+                    Throttle (<span id="throttle-ms-value" class="metric-mono">70</span> ms)
+                  </label>
+                  <input type="range" id="throttle-ms-input" class="field-range" min="40" max="200" step="10" value="70" />
                 </div>
 
                 <p id="settings-feedback" class="field-feedback" role="status" aria-live="polite" hidden></p>
 
                 <div class="settings-actions">
-                  <button type="submit" id="save-settings-btn" class="btn btn-accent-subtle">
-                    Save Configuration
-                  </button>
-                  <button type="button" id="reset-settings-btn" class="btn btn-ghost">
-                    Reset Defaults
-                  </button>
+                  <button type="submit" id="save-settings-btn" class="btn btn-subtle">Save</button>
+                  <button type="button" id="reset-settings-btn" class="btn-plain">Reset Defaults</button>
                 </div>
               </form>
-
-              <div class="protocol-note">
-                <h3 class="protocol-heading">EchoSight HUD BLE Protocol</h3>
-                <p class="protocol-text">
-                  Captions are transliterated (Devanagari → Hinglish), emoji-mapped, filtered to
-                  printable ASCII, wrapped to <code>3 lines × 20 chars</code> (~60 chars max)
-                  joined by <code>\n</code> (<code>0x0A</code>), and terminated with
-                  <code>\r</code> (<code>0x0D</code>) over Write-Without-Response on
-                  <code>6e400002</code>. Incoming UTF-8 notifications (<code>"ON"</code> /
-                  <code>"OFF"</code>) on <code>6e400003</code> from the GPIO 4 IR sensor
-                  automatically resume or pause BLE caption streaming.
-                </p>
-              </div>
             </div>
           </section>
 
-          <!-- Hardware, Optics & Power Reference Panel -->
-          <section id="hardware-section" class="panel hardware-panel" aria-labelledby="hardware-heading">
-            <div class="panel-header compact-header">
-              <div class="panel-heading-group">
-                <h2 id="hardware-heading" class="section-heading">EchoSight Hardware, Optics &amp; Power</h2>
-                <p class="panel-meta">
-                  <span>100% Camera-Free · Privacy-Safe for Classrooms &amp; Conversations</span>
-                </p>
-              </div>
-            </div>
+          <!-- Collapsible Hardware & Optics Reference -->
+          <section class="disclosure-section" aria-labelledby="hardware-heading">
+            <button
+              type="button"
+              id="hardware-toggle-btn"
+              class="accordion-trigger"
+              aria-expanded="false"
+              aria-controls="hardware-body"
+            >
+              <span id="hardware-heading" class="accordion-title">Hardware &amp; Optics</span>
+              <span class="accordion-meta">
+                <span>Camera-Free · Folded Optics · IR · TP4056</span>
+                <svg class="accordion-chevron" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
+              </span>
+            </button>
 
-            <div class="spec-grid">
-              <div class="spec-item">
-                <h3 class="spec-title">Folded Temple-Parallel Optics</h3>
-                <p class="spec-body">
-                  Compact <strong>25 mm</strong> diameter (<strong>3 g</strong>) aspherical biconvex
-                  lens (<code>f = 45 mm</code>), <strong>45° mirror</strong>, and
-                  <strong>45° acrylic combiner</strong>. Two-reflection temple-parallel alignment
-                  keeps software mirroring <code>false</code> by default (toggle Mirror Text ON for
-                  a single-reflection combiner).
-                </p>
-              </div>
-
-              <div class="spec-item">
-                <h3 class="spec-title">OLED Display &amp; I2C Wiring</h3>
-                <p class="spec-body">
-                  0.96" monochrome <strong>SSD1306</strong> I2C OLED (<code>128×64</code>, address
-                  <code>0x3C</code>) wired to ESP32 <code>GPIO 8 (SDA)</code> and
-                  <code>GPIO 9 (SCK)</code>. Zero camera hardware on the frame ensures full
-                  bystander and classroom privacy.
-                </p>
-              </div>
-
-              <div class="spec-item">
-                <h3 class="spec-title">Hands-Free IR Proximity Toggle</h3>
-                <p class="spec-body">
-                  Active-LOW <strong>LM393</strong> IR sensor on <code>GPIO 4</code> with a
-                  <code>600 ms</code> debounce cooldown. A <strong>2–4 cm</strong> hand wave toggles
-                  the OLED ON/OFF and pushes <code>"ON"</code> / <code>"OFF"</code> BLE notifications
-                  on <code>6e400003</code> to pause or resume streaming here.
-                </p>
-              </div>
-
-              <div class="spec-item">
-                <h3 class="spec-title">Charging &amp; Battery Sensing</h3>
-                <p class="spec-body">
-                  Protected <strong>TP4056</strong> USB-C module (<code>DW01A + 8205A</code>) with a
-                  <strong>3.7V Li-ion/LiPo</strong> cell and an <strong>SPDT slide switch</strong>
-                  (set OFF while charging or flashing). A <strong>1:2 divider</strong> using two
-                  <code>100kΩ</code> (1/4W, 1%) resistors on <code>GPIO 3</code> maps
-                  <code>3.30V–4.20V</code> to <code>0%–100%</code> (or <code>USB</code> on 5V).
-                </p>
-              </div>
+            <div id="hardware-body" class="accordion-body" hidden>
+              <dl class="spec-list">
+                <div class="spec-row">
+                  <dt>Optics</dt>
+                  <dd>
+                    Camera-free temple-parallel folded combiner: 25 mm (3 g) aspherical biconvex
+                    lens (<code>f = 45 mm</code>), 45° mirror, and 45° acrylic combiner. Mirroring
+                    defaults to <code>false</code> (enable Mirror for single-reflection setups).
+                  </dd>
+                </div>
+                <div class="spec-row">
+                  <dt>Display</dt>
+                  <dd>
+                    0.96" SSD1306 I2C OLED (<code>128×64</code>, <code>0x3C</code>) on
+                    <code>GPIO 8 (SDA)</code> and <code>GPIO 9 (SCK)</code>. Packets end with
+                    <code>\r</code> over Write-Without-Response.
+                  </dd>
+                </div>
+                <div class="spec-row">
+                  <dt>IR Toggle</dt>
+                  <dd>
+                    Active-LOW LM393 sensor on <code>GPIO 4</code> (<code>600 ms</code> debounce).
+                    A 2–4 cm wave toggles OLED ON/OFF and notifies <code>"ON"</code> /
+                    <code>"OFF"</code> on <code>6e400003</code>.
+                  </dd>
+                </div>
+                <div class="spec-row">
+                  <dt>Power</dt>
+                  <dd>
+                    Protected TP4056 USB-C (<code>DW01A + 8205A</code>), 3.7V Li-ion/LiPo, SPDT
+                    slide switch (OFF while charging/flashing), and 1:2 divider (two
+                    <code>100kΩ</code> 1/4W 1% on <code>GPIO 3</code>) mapping
+                    <code>3.30V–4.20V</code> → <code>0%–100%</code> (or <code>USB</code>).
+                  </dd>
+                </div>
+              </dl>
             </div>
           </section>
         </div>
 
-        <!-- Right / Secondary Column: Classroom Transcript History -->
-        <aside id="transcript-section" class="panel transcript-panel" aria-labelledby="transcript-heading">
-          <div class="panel-header transcript-header">
-            <div class="panel-heading-group">
-              <h2 id="transcript-heading" class="section-heading">Transcript History</h2>
-              <p class="panel-meta">
-                <span id="transcript-count" class="metric-mono">0 entries</span>
-                <span aria-hidden="true">·</span>
-                <span id="transcript-word-count" class="metric-mono">0 words</span>
-              </p>
+        <!-- Right Column: Minimal Editorial Transcript -->
+        <aside class="transcript-rail" aria-labelledby="transcript-heading">
+          <div class="transcript-header">
+            <div>
+              <h2 id="transcript-heading" class="section-title">Transcript</h2>
+              <p id="transcript-count" class="transcript-meta metric-mono">0 entries</p>
             </div>
 
             <div class="transcript-actions" role="group" aria-label="Transcript actions">
-              <button
-                type="button"
-                id="copy-transcript-btn"
-                class="btn btn-compact"
-                disabled
-              >
-                Copy
-              </button>
-              <button
-                type="button"
-                id="download-transcript-btn"
-                class="btn btn-compact"
-                disabled
-              >
-                Download .txt
-              </button>
-              <button
-                type="button"
-                id="clear-transcript-btn"
-                class="btn btn-compact btn-compact-danger"
-                disabled
-              >
-                Clear
-              </button>
+              <button type="button" id="copy-transcript-btn" class="btn-plain" disabled>Copy</button>
+              <button type="button" id="download-transcript-btn" class="btn-plain" disabled>.txt</button>
+              <button type="button" id="clear-transcript-btn" class="btn-plain btn-danger" disabled>Clear</button>
             </div>
           </div>
 
@@ -613,24 +379,13 @@
             aria-relevant="additions"
             data-testid="transcript-list"
           >
-            <div id="transcript-empty" class="transcript-empty">
-              <p class="empty-title">No finalized captions yet</p>
-              <p class="empty-subtitle">
-                Tap Start Listening to transcribe English or Hindi continuously, or use Send to HUD
-                to log a test caption here.
-              </p>
-            </div>
+            <p id="transcript-empty" class="transcript-empty">
+              Finalized captions appear here.
+            </p>
           </div>
         </aside>
       </div>
     </main>
-
-    <footer class="app-footer">
-      <div class="app-footer-inner">
-        <span>EchoSight HUD · Camera-Free Assistive Live-Caption Smart Glasses Companion</span>
-        <span>BLE Filter: <code class="footer-code">EchoSight-HUD</code> · Privacy-First On-Browser STT</span>
-      </div>
-    </footer>
 
     <script type="module" src="./script.js"></script>
   </body>
