@@ -1,5 +1,5 @@
 /**
- * EchoSight HUD — Minimal Vanilla JS Companion for Camera-Free ESP32 Smart Glasses
+ * Smart Hearing Display Device — Vanilla JS Companion for Camera-Free ESP32 Smart Glasses
  */
 
 export const DEFAULT_BLE_CONFIG = Object.freeze({
@@ -18,6 +18,14 @@ export const OLED_SPEC = Object.freeze({
   frameTerminator: '\r',
   irDebounceMs: 600,
 });
+
+export const SAMPLE_CAPTIONS = Object.freeze([
+  'Welcome to the Smart Hearing Display Device live caption test.',
+  'नमस्ते class 👋 आज का topic optics and BLE streaming है',
+  'The SSD1306 OLED renders 3 lines with zero camera for privacy.',
+  'Great question! Let us check GPIO 4 IR toggle and USB-C power. 👍',
+  'Keep your phone nearby for smooth low-latency Bluetooth captions.',
+]);
 
 const STORAGE_KEY = 'echosight.ble.config.v1';
 
@@ -342,7 +350,7 @@ export function countTranscriptWords(entries) {
 
 export function buildTranscriptExport(entries, exportedAt = new Date()) {
   const header = [
-    'EchoSight HUD — Live Caption Transcript',
+    'Smart Hearing Display Device — Live Caption Transcript',
     `Exported: ${exportedAt.toISOString()}`,
     `Entries: ${entries.length}`,
     '------------------------------------------------------------',
@@ -440,7 +448,9 @@ function initApp() {
     metricPacketCount: document.getElementById('metric-packet-count'),
     metricLatency: document.getElementById('metric-latency'),
 
+    oledBezel: document.getElementById('oled-bezel'),
     oledScreen: document.getElementById('oled-screen'),
+    oledContent: document.getElementById('oled-content'),
     oledLine1: document.getElementById('oled-line-1'),
     oledLine2: document.getElementById('oled-line-2'),
     oledLine3: document.getElementById('oled-line-3'),
@@ -448,6 +458,7 @@ function initApp() {
     oledStandbyReason: document.getElementById('oled-standby-reason'),
     hudWindowLabel: document.getElementById('hud-window-label'),
     hudOpticalLabel: document.getElementById('hud-optical-label'),
+    signalWave: document.getElementById('signal-wave'),
     mirrorToggle: document.getElementById('mirror-toggle'),
     hudPowerBtn: document.getElementById('hud-power-btn'),
 
@@ -455,6 +466,8 @@ function initApp() {
     listenBtnLabel: document.getElementById('listen-btn-label'),
     bleConnectBtn: document.getElementById('ble-connect-btn'),
     bleBtnLabel: document.getElementById('ble-btn-label'),
+    sampleCaptionBtn: document.getElementById('sample-caption-btn'),
+    sampleBtnLabel: document.getElementById('sample-btn-label'),
     languageSelect: document.getElementById('language-select'),
 
     maxLinesSelect: document.getElementById('max-lines-select'),
@@ -518,6 +531,9 @@ function initApp() {
     packetCount: 0,
     transcript: [],
     noticeTimer: null,
+    sampleTimer: null,
+    samplePlaying: false,
+    sampleIndex: 0,
   };
 
   const SpeechRecognitionCtor = window.SpeechRecognition || window.webkitSpeechRecognition || null;
@@ -674,10 +690,21 @@ function initApp() {
     }
   }
 
+  function syncActivityIndicators() {
+    const active = state.isListening || state.samplePlaying;
+    if (els.signalWave) els.signalWave.dataset.active = String(active);
+    if (els.oledBezel) els.oledBezel.dataset.active = String(active);
+  }
+
   function renderOledLines(lines) {
     els.oledLine1.textContent = lines[0] || '';
     els.oledLine2.textContent = state.maxLines >= 2 ? lines[1] || '' : '';
     els.oledLine3.textContent = state.maxLines >= 3 ? lines[2] || '' : '';
+    if (els.oledContent) {
+      els.oledContent.classList.remove('frame-pop');
+      void els.oledContent.offsetWidth;
+      els.oledContent.classList.add('frame-pop');
+    }
   }
 
   function pushCaptionToGlasses(rawText) {
@@ -703,7 +730,7 @@ function initApp() {
       els.bleBtnLabel.textContent = 'Disconnect';
       els.bleConnectBtn.disabled = false;
     } else {
-      els.bleBtnLabel.textContent = `Connect ${state.config.deviceName || 'EchoSight-HUD'}`;
+      els.bleBtnLabel.textContent = 'Connect Glasses (BLE)';
       els.bleConnectBtn.disabled = false;
     }
   }
@@ -818,6 +845,56 @@ function initApp() {
     els.listenToggleBtn.dataset.listening = String(listening);
     els.listenToggleBtn.setAttribute('aria-pressed', String(listening));
     els.listenBtnLabel.textContent = listening ? 'Stop Listening' : 'Start Listening';
+    syncActivityIndicators();
+  }
+
+  function stopSampleCaption() {
+    if (state.sampleTimer !== null) {
+      clearTimeout(state.sampleTimer);
+      state.sampleTimer = null;
+    }
+    state.samplePlaying = false;
+    if (els.sampleCaptionBtn) {
+      els.sampleCaptionBtn.dataset.playing = 'false';
+      els.sampleCaptionBtn.setAttribute('aria-pressed', 'false');
+    }
+    if (els.sampleBtnLabel) els.sampleBtnLabel.textContent = 'Sample Caption';
+    syncActivityIndicators();
+  }
+
+  function startSampleCaption() {
+    if (state.samplePlaying) {
+      stopSampleCaption();
+      return;
+    }
+
+    const phrase = SAMPLE_CAPTIONS[state.sampleIndex % SAMPLE_CAPTIONS.length];
+    state.sampleIndex = (state.sampleIndex + 1) % SAMPLE_CAPTIONS.length;
+    const words = phrase.split(' ');
+    const lang = /[\u0900-\u097F]/.test(phrase) ? 'hi-IN' : els.languageSelect.value;
+
+    state.samplePlaying = true;
+    els.sampleCaptionBtn.dataset.playing = 'true';
+    els.sampleCaptionBtn.setAttribute('aria-pressed', 'true');
+    els.sampleBtnLabel.textContent = 'Stop Sample';
+    syncActivityIndicators();
+
+    let cursor = 0;
+    const step = () => {
+      if (!state.samplePlaying) return;
+      cursor += 1;
+      const partial = words.slice(0, cursor).join(' ');
+      pushCaptionToGlasses(partial);
+
+      if (cursor < words.length) {
+        state.sampleTimer = setTimeout(step, 260);
+      } else {
+        addTranscriptEntry(phrase, lang, 'Sample');
+        stopSampleCaption();
+      }
+    };
+
+    step();
   }
 
   function createSpeechRecognitionInstance() {
@@ -992,7 +1069,16 @@ function initApp() {
     const langEl = document.createElement('span');
     langEl.textContent = entry.lang;
 
-    meta.append(timeEl, sep, langEl);
+    const sep2 = document.createElement('span');
+    sep2.setAttribute('aria-hidden', 'true');
+    sep2.textContent = '·';
+
+    const sourceEl = document.createElement('span');
+    sourceEl.className = 'transcript-source';
+    sourceEl.dataset.source = entry.source;
+    sourceEl.textContent = entry.source;
+
+    meta.append(timeEl, sep, langEl, sep2, sourceEl);
 
     const textEl = document.createElement('p');
     textEl.className = 'transcript-text';
@@ -1047,7 +1133,7 @@ function initApp() {
     const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
     const link = document.createElement('a');
     link.href = url;
-    link.download = `echosight-transcript-${stamp}.txt`;
+    link.download = `smart-hearing-display-transcript-${stamp}.txt`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -1106,7 +1192,7 @@ function initApp() {
     updateSettingsSummary();
 
     if (!state.bleConnected && !state.bleConnecting) {
-      els.bleBtnLabel.textContent = `Connect ${state.config.deviceName || 'EchoSight-HUD'}`;
+      els.bleBtnLabel.textContent = 'Connect Glasses (BLE)';
     }
   }
 
@@ -1126,6 +1212,8 @@ function initApp() {
   });
 
   els.bleConnectBtn.addEventListener('click', toggleBleConnection);
+
+  els.sampleCaptionBtn.addEventListener('click', startSampleCaption);
 
   els.hudPowerBtn.addEventListener('click', () => {
     setHudCaptionsState(!state.hudCaptionsOn, 'Manual');
@@ -1241,6 +1329,7 @@ function initApp() {
 
   window.addEventListener('beforeunload', () => {
     stopListening();
+    stopSampleCaption();
     transmitter.cancel();
   });
 }

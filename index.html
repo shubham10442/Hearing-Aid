@@ -3,31 +3,38 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#060709" />
-    <title>EchoSight — Live Caption Smart Glasses</title>
+    <meta name="theme-color" content="#070a14" />
+    <title>Smart Hearing Display Device — Live Caption Glasses</title>
     <meta
       name="description"
-      content="Camera-free live-caption companion web app for EchoSight HUD ESP32 SSD1306 smart glasses."
+      content="Camera-free live-caption companion web app for the Smart Hearing Display Device ESP32 SSD1306 smart glasses."
     />
-    <meta property="og:title" content="EchoSight — Live Caption Smart Glasses" />
+    <meta property="og:title" content="Smart Hearing Display Device — Live Caption Glasses" />
     <meta
       property="og:description"
-      content="Camera-free live captions, Hinglish transliteration, and Web Bluetooth streaming for EchoSight HUD."
+      content="Real-time live captions, Hinglish transliteration, and Web Bluetooth streaming for the Smart Hearing Display Device."
     />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Manrope:wght@400;500;600;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Outfit:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
     <link rel="stylesheet" href="./style.css" />
   </head>
   <body>
+    <!-- Subtle GPU-accelerated animated aurora backdrop -->
+    <div class="aurora-backdrop" aria-hidden="true">
+      <div class="aurora-orb aurora-orb-1"></div>
+      <div class="aurora-orb aurora-orb-2"></div>
+      <div class="aurora-orb aurora-orb-3"></div>
+    </div>
+
     <header class="topbar" role="banner">
       <div class="topbar-inner">
-        <span class="brand-wordmark">EchoSight</span>
+        <span class="brand-wordmark">Smart Hearing Display Device</span>
 
         <div class="topbar-status" aria-label="Live connection and HUD status">
           <span class="status-item">
@@ -78,10 +85,10 @@
       <div class="workspace-grid">
         <!-- Left Column: OLED HUD, Primary Controls, Collapsible Settings & Hardware -->
         <div class="primary-column">
-          <section class="hud-stage" aria-labelledby="hud-heading">
+          <section class="hud-stage enter-block enter-1" aria-labelledby="hud-heading">
             <div class="hud-header">
-              <div>
-                <h1 id="hud-heading" class="hud-title">EchoSight HUD</h1>
+              <div class="hud-title-group">
+                <h1 id="hud-heading" class="hud-title">Live HUD Preview</h1>
                 <p class="hud-meta">
                   <span>Camera-Free</span>
                   <span aria-hidden="true">·</span>
@@ -92,6 +99,15 @@
               </div>
 
               <div class="hud-controls">
+                <div
+                  id="signal-wave"
+                  class="signal-wave"
+                  data-active="false"
+                  aria-hidden="true"
+                >
+                  <span></span><span></span><span></span><span></span><span></span>
+                </div>
+
                 <label class="toggle-control" for="mirror-toggle">
                   <input type="checkbox" id="mirror-toggle" class="toggle-input" />
                   <span class="toggle-track" aria-hidden="true">
@@ -112,7 +128,7 @@
               </div>
             </div>
 
-            <div class="oled-bezel">
+            <div class="oled-bezel" id="oled-bezel" data-active="false">
               <div
                 id="oled-screen"
                 class="oled-screen"
@@ -120,13 +136,14 @@
                 data-hud-on="true"
                 data-testid="oled-screen"
                 aria-live="polite"
-                aria-label="Simulated 128 by 64 EchoSight HUD OLED display"
+                aria-label="Simulated 128 by 64 Smart Hearing Display Device OLED display"
               >
                 <div class="oled-pixel-grid" aria-hidden="true"></div>
+                <div class="oled-scanbeam" aria-hidden="true"></div>
                 <div id="oled-content" class="oled-content">
-                  <div id="oled-line-1" class="oled-line">ECHOSIGHT HUD READY</div>
+                  <div id="oled-line-1" class="oled-line">SMART HEARING HUD</div>
                   <div id="oled-line-2" class="oled-line">CAMERA-FREE CAPTIONS</div>
-                  <div id="oled-line-3" class="oled-line">TAP START TO LISTEN</div>
+                  <div id="oled-line-3" class="oled-line">TAP START OR SAMPLE</div>
                 </div>
                 <div id="oled-standby-overlay" class="oled-standby-overlay" hidden>
                   <span class="oled-standby-title">HUD PAUSED</span>
@@ -138,7 +155,7 @@
             </div>
           </section>
 
-          <section class="controls-block" aria-label="Caption controls">
+          <section class="controls-block enter-block enter-2" aria-label="Caption controls">
             <div class="primary-actions">
               <button
                 type="button"
@@ -165,7 +182,20 @@
                 <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <path d="m7 7 10 10-5 5V2l5 5L7 17" />
                 </svg>
-                <span id="ble-btn-label">Connect EchoSight-HUD</span>
+                <span id="ble-btn-label">Connect Glasses (BLE)</span>
+              </button>
+
+              <button
+                type="button"
+                id="sample-caption-btn"
+                class="btn btn-sample"
+                data-playing="false"
+                aria-pressed="false"
+              >
+                <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polygon points="6 4 20 12 6 20 6 4" />
+                </svg>
+                <span id="sample-btn-label">Sample Caption</span>
               </button>
             </div>
 
@@ -194,7 +224,7 @@
                     autocomplete="off"
                     maxlength="280"
                   />
-                  <button type="submit" id="send-test-btn" class="btn btn-subtle">Send</button>
+                  <button type="submit" id="send-test-btn" class="btn btn-accent-indigo">Send</button>
                 </div>
                 <p id="test-message-error" class="field-error" role="alert" hidden></p>
               </form>
@@ -202,7 +232,7 @@
           </section>
 
           <!-- Collapsible Settings (Caption Format + BLE GATT UUIDs) -->
-          <section class="disclosure-section" aria-labelledby="settings-heading">
+          <section class="disclosure-section enter-block enter-3" aria-labelledby="settings-heading">
             <button
               type="button"
               id="settings-toggle-btn"
@@ -291,7 +321,7 @@
                 <p id="settings-feedback" class="field-feedback" role="status" aria-live="polite" hidden></p>
 
                 <div class="settings-actions">
-                  <button type="submit" id="save-settings-btn" class="btn btn-subtle">Save</button>
+                  <button type="submit" id="save-settings-btn" class="btn btn-accent-indigo">Save</button>
                   <button type="button" id="reset-settings-btn" class="btn-plain">Reset Defaults</button>
                 </div>
               </form>
@@ -299,7 +329,7 @@
           </section>
 
           <!-- Collapsible Hardware & Optics Reference -->
-          <section class="disclosure-section" aria-labelledby="hardware-heading">
+          <section class="disclosure-section enter-block enter-3" aria-labelledby="hardware-heading">
             <button
               type="button"
               id="hardware-toggle-btn"
@@ -319,7 +349,7 @@
             <div id="hardware-body" class="accordion-body" hidden>
               <dl class="spec-list">
                 <div class="spec-row">
-                  <dt>Optics</dt>
+                  <dt class="spec-optics">Optics</dt>
                   <dd>
                     Camera-free temple-parallel folded combiner: 25 mm (3 g) aspherical biconvex
                     lens (<code>f = 45 mm</code>), 45° mirror, and 45° acrylic combiner. Mirroring
@@ -327,7 +357,7 @@
                   </dd>
                 </div>
                 <div class="spec-row">
-                  <dt>Display</dt>
+                  <dt class="spec-display">Display</dt>
                   <dd>
                     0.96" SSD1306 I2C OLED (<code>128×64</code>, <code>0x3C</code>) on
                     <code>GPIO 8 (SDA)</code> and <code>GPIO 9 (SCK)</code>. Packets end with
@@ -335,7 +365,7 @@
                   </dd>
                 </div>
                 <div class="spec-row">
-                  <dt>IR Toggle</dt>
+                  <dt class="spec-ir">IR Toggle</dt>
                   <dd>
                     Active-LOW LM393 sensor on <code>GPIO 4</code> (<code>600 ms</code> debounce).
                     A 2–4 cm wave toggles OLED ON/OFF and notifies <code>"ON"</code> /
@@ -343,7 +373,7 @@
                   </dd>
                 </div>
                 <div class="spec-row">
-                  <dt>Power</dt>
+                  <dt class="spec-power">Power</dt>
                   <dd>
                     Protected TP4056 USB-C (<code>DW01A + 8205A</code>), 3.7V Li-ion/LiPo, SPDT
                     slide switch (OFF while charging/flashing), and 1:2 divider (two
@@ -356,8 +386,8 @@
           </section>
         </div>
 
-        <!-- Right Column: Minimal Editorial Transcript -->
-        <aside class="transcript-rail" aria-labelledby="transcript-heading">
+        <!-- Right Column: Live Editorial Transcript -->
+        <aside class="transcript-rail enter-block enter-2" aria-labelledby="transcript-heading">
           <div class="transcript-header">
             <div>
               <h2 id="transcript-heading" class="section-title">Transcript</h2>
@@ -380,7 +410,7 @@
             data-testid="transcript-list"
           >
             <p id="transcript-empty" class="transcript-empty">
-              Finalized captions appear here.
+              Finalized captions appear here. Tap Sample Caption to preview live streaming.
             </p>
           </div>
         </aside>

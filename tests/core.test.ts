@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   DEFAULT_BLE_CONFIG,
   OLED_SPEC,
+  SAMPLE_CAPTIONS,
   transliterateDevanagariToHinglish,
   replaceEmojisWithAscii,
   sanitizeForOledAscii,
@@ -123,8 +124,13 @@ test('delta detection, UUID validation, and EchoSight transcript export work acc
   assert.equal(countTranscriptWords(entries), 6);
 
   const exported = buildTranscriptExport(entries, new Date('2026-12-07T08:00:00.000Z'));
-  assert.ok(exported.includes('EchoSight HUD — Live Caption Transcript'));
+  assert.ok(exported.includes('Smart Hearing Display Device — Live Caption Transcript'));
   assert.ok(!exported.includes('PrismCaption'));
+  assert.ok(SAMPLE_CAPTIONS.length >= 4);
+  for (const sample of SAMPLE_CAPTIONS) {
+    const clean = sanitizeForOledAscii(sample, { enabled: true });
+    assert.ok(clean.length > 0 && /^[\x20-\x7E]+$/.test(clean), `Bad sample ASCII: ${clean}`);
+  }
 });
 
 test('createThrottledTransmitter coalesces rapid updates and skips identical deltas', async () => {
